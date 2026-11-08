@@ -1,0 +1,6 @@
+/target/
+/.metrics/
+/.belief_map.sexp
+/lcov.info
+/venv/
+*.egg-info/
