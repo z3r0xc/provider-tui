@@ -30,7 +30,9 @@ pub fn render(frame: &mut Frame, app: &App) {
     match &app.screen {
         Screen::Providers => render_providers(frame, app, area),
         Screen::Running | Screen::Details(_) => render_results(frame, app, area),
-        Screen::Summary => crate::summary::render_summary(frame, app, area, result_row),
+        Screen::Summary => crate::summary::render_summary(frame, app, area, |entry, max_tps| {
+            result_row(entry, max_tps, None)
+        }),
     }
 }
 
@@ -42,6 +44,13 @@ fn render_results(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
     ])
     .split(area);
     render_header(frame, app, rows[0]);
+
+    let elapsed = app
+        .run_started_at
+        .map_or(Duration::ZERO, |start| start.elapsed());
+    let reduced_motion =
+        std::env::var_os("PROVIDER_TUI_REDUCED_MOTION").is_some_and(|value| value == "1");
+    let running_frame = crate::motion::frame(elapsed, reduced_motion);
 
     let max_tps = app
         .results
@@ -63,7 +72,8 @@ fn render_results(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
         .skip(offset)
         .take(visible)
         .map(|(index, entry)| {
-            let mut row = result_row(entry, max_tps);
+            let animation = matches!(entry.status, RunStatus::Running).then_some(running_frame);
+            let mut row = result_row(entry, max_tps, animation);
             if selected == Some(index) {
                 row = row.style(Style::default().bg(Color::DarkGray));
             }
@@ -190,10 +200,14 @@ fn progress_line(app: &App) -> String {
     line
 }
 
-pub(crate) fn result_row(entry: &ResultEntry, max_tps: f64) -> Row<'_> {
+pub(crate) fn result_row<'a>(
+    entry: &'a ResultEntry,
+    max_tps: f64,
+    running_frame: Option<&str>,
+) -> Row<'a> {
     let (icon, label, color) = match &entry.status {
         RunStatus::Waiting => ("⏳", "Waiting", Color::Yellow),
-        RunStatus::Running => ("●", "Running", Color::Cyan),
+        RunStatus::Running => (running_frame.unwrap_or("●"), "Running", Color::Cyan),
         RunStatus::Done => ("✔", "Done", Color::Green),
         RunStatus::Error => ("✖", "Error", Color::Red),
     };
