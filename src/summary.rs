@@ -157,21 +157,19 @@ pub fn render_summary<'a>(
                 done,
                 errors,
                 average_tps,
-                best_model,
+                best_model: best_model_entry,
                 model_indices,
             } = group;
-            let (best_model, best_tps) = best_model
-                .map(|(model, tps)| (model, Some(tps)))
-                .unwrap_or_else(|| ("—".into(), None));
             let average = average_tps.map_or_else(|| "—".into(), |tps| format!("avg {tps:.1}"));
-            let best = best_tps.map_or_else(|| "—".into(), |tps| format!("{tps:.1} TPS"));
+            let best =
+                best_model_entry.map_or_else(|| "—".into(), |(_, tps)| format!("{tps:.1} TPS"));
             let header = Row::new([
                 Cell::from(name).style(
                     Style::default()
                         .fg(Color::Magenta)
                         .add_modifier(Modifier::BOLD),
                 ),
-                Cell::from(format!("{total} моделей|{best_model}")),
+                Cell::from(format!("{total} моделей")),
                 Cell::from(format!("✔ {done} · ✖ {errors}")),
                 Cell::from(average),
                 Cell::default(),
