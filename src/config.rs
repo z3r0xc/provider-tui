@@ -15,15 +15,23 @@ impl Provider {
         if !self.api_key.is_ascii() || self.api_key.len() <= 14 {
             return "***".into();
         }
-        format!("{}…{}", &self.api_key[..8], &self.api_key[self.api_key.len() - 4..])
+        format!(
+            "{}…{}",
+            &self.api_key[..8],
+            &self.api_key[self.api_key.len() - 4..]
+        )
     }
 
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.name.trim().is_empty() || self.api_key.trim().is_empty() {
-            return Err(ConfigError::Invalid("name and API key must not be empty".into()));
+            return Err(ConfigError::Invalid(
+                "name and API key must not be empty".into(),
+            ));
         }
         if self.api_key.chars().any(char::is_whitespace) {
-            return Err(ConfigError::Invalid("API key must not contain whitespace".into()));
+            return Err(ConfigError::Invalid(
+                "API key must not contain whitespace".into(),
+            ));
         }
         validate_base_url(&self.base_url)
     }
@@ -32,7 +40,11 @@ impl Provider {
         self.validate()?;
         let mut url = Url::parse(self.base_url.trim())
             .map_err(|_| ConfigError::Invalid("base URL is invalid".into()))?;
-        let path = format!("{}/{}", url.path().trim_end_matches('/'), suffix.trim_start_matches('/'));
+        let path = format!(
+            "{}/{}",
+            url.path().trim_end_matches('/'),
+            suffix.trim_start_matches('/')
+        );
         url.set_path(&path);
         Ok(url)
     }
@@ -48,7 +60,10 @@ fn validate_base_url(base_url: &str) -> Result<(), ConfigError> {
         || url.query().is_some()
         || url.fragment().is_some()
     {
-        return Err(ConfigError::Invalid("base URL must be an HTTP(S) origin and path without userinfo, query or fragment".into()));
+        return Err(ConfigError::Invalid(
+            "base URL must be an HTTP(S) origin and path without userinfo, query or fragment"
+                .into(),
+        ));
     }
     Ok(())
 }
@@ -72,22 +87,31 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 impl From<io::Error> for ConfigError {
-    fn from(value: io::Error) -> Self { Self::Io(value) }
+    fn from(value: io::Error) -> Self {
+        Self::Io(value)
+    }
 }
 impl From<serde_json::Error> for ConfigError {
-    fn from(value: serde_json::Error) -> Self { Self::Json(value) }
+    fn from(value: serde_json::Error) -> Self {
+        Self::Json(value)
+    }
 }
 
 pub fn provider_name(base_url: &str) -> String {
     let parsed = Url::parse(base_url).ok();
     let host = parsed.as_ref().and_then(Url::host_str).unwrap_or(base_url);
-    let host = host.trim_matches(['[', ']']).strip_prefix("api.").unwrap_or(host);
+    let host = host.trim_matches(['[', ']']);
+    let host = host.strip_prefix("api.").unwrap_or(host);
     let name = if host.parse::<std::net::IpAddr>().is_ok() || host == "localhost" {
         host
     } else {
         host.split('.').next().unwrap_or(host)
     };
-    if name.is_empty() { "provider".into() } else { name.into() }
+    if name.is_empty() {
+        "provider".into()
+    } else {
+        name.into()
+    }
 }
 
 pub fn load_store(path: &Path) -> Result<Vec<Provider>, ConfigError> {
@@ -107,8 +131,12 @@ pub fn load_store(path: &Path) -> Result<Vec<Provider>, ConfigError> {
 }
 
 pub fn save_store(path: &Path, providers: &[Provider]) -> Result<(), ConfigError> {
-    for provider in providers { provider.validate()?; }
-    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+    for provider in providers {
+        provider.validate()?;
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let temporary = path.with_extension("json.tmp");
     let body = serde_json::to_string_pretty(providers)? + "\n";
     fs::write(&temporary, body)?;
