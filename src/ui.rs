@@ -9,7 +9,7 @@ use ratatui::{
     text::Line,
     widgets::{Block, Cell, Clear, Paragraph, Row, Table, Wrap},
 };
-use std::{cmp::Ordering, collections::BTreeMap, time::Duration};
+use std::{cmp::Ordering, time::Duration};
 
 pub fn render(frame: &mut Frame, app: &App) {
     let area = frame.area();
@@ -30,7 +30,7 @@ pub fn render(frame: &mut Frame, app: &App) {
     match &app.screen {
         Screen::Providers => render_providers(frame, app, area),
         Screen::Running | Screen::Details(_) => render_results(frame, app, area),
-        Screen::Summary => render_summary(frame, app, area),
+        Screen::Summary => crate::summary::render_summary(frame, app, area, result_row),
     }
 }
 
@@ -190,7 +190,7 @@ fn progress_line(app: &App) -> String {
     line
 }
 
-fn result_row(entry: &ResultEntry, max_tps: f64) -> Row<'_> {
+pub(crate) fn result_row(entry: &ResultEntry, max_tps: f64) -> Row<'_> {
     let (icon, label, color) = match &entry.status {
         RunStatus::Waiting => ("⏳", "Waiting", Color::Yellow),
         RunStatus::Running => ("●", "Running", Color::Cyan),
@@ -256,64 +256,6 @@ fn render_details(frame: &mut Frame, app: &App, index: usize, area: ratatui::lay
             .wrap(Wrap { trim: false })
             .scroll((app.scroll_offset, 0)),
         area,
-    );
-}
-
-fn render_summary(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
-    let mut successful: Vec<&ResultEntry> = app
-        .results
-        .iter()
-        .filter(|entry| entry.status == RunStatus::Done && entry.metrics.tps().is_some())
-        .collect();
-    successful.sort_by(|left, right| {
-        right
-            .metrics
-            .tps()
-            .partial_cmp(&left.metrics.tps())
-            .unwrap_or(Ordering::Equal)
-    });
-
-    let mut best_by_provider = BTreeMap::<&str, &ResultEntry>::new();
-    for entry in successful.iter().copied() {
-        best_by_provider.entry(&entry.provider).or_insert(entry);
-    }
-
-    let mut lines = vec![Line::from("Лучшая модель каждого провайдера:")];
-    if best_by_provider.is_empty() {
-        lines.push(Line::from("Нет успешных результатов."));
-    } else {
-        lines.extend(best_by_provider.into_values().map(|entry| {
-            Line::from(format!(
-                "{}: {} — {:.1} TPS",
-                entry.provider,
-                entry.model,
-                entry.metrics.tps().unwrap_or(0.0)
-            ))
-        }));
-    }
-    lines.push(Line::from(""));
-    lines.push(Line::from("Топ 3 overall:"));
-    lines.extend(successful.iter().take(3).enumerate().map(|(index, entry)| {
-        Line::from(format!(
-            "{}. {} / {} — {:.1} TPS",
-            index + 1,
-            entry.provider,
-            entry.model,
-            entry.metrics.tps().unwrap_or(0.0)
-        ))
-    }));
-
-    let rows = Layout::vertical([Constraint::Min(1), Constraint::Length(2)]).split(area);
-    frame.render_widget(
-        Paragraph::new(lines)
-            .block(Block::bordered().title("Сводка"))
-            .wrap(Wrap { trim: false })
-            .scroll((app.scroll_offset, 0)),
-        rows[0],
-    );
-    frame.render_widget(
-        Paragraph::new("r — повторить   Esc — провайдеры   q — выход"),
-        rows[1],
     );
 }
 

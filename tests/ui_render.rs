@@ -145,7 +145,7 @@ fn provider_and_form_screens_mask_keys_and_show_focus() {
 }
 
 #[test]
-fn summary_shows_provider_winners_and_overall_top_three() {
+fn summary_contains_every_model_and_provider_statistics() {
     let mut app = base_app();
     for (provider, model, tokens) in [
         ("local", "local-fast", 160),
@@ -162,15 +162,27 @@ fn summary_shows_provider_winners_and_overall_top_three() {
         };
         app.results.push(row);
     }
+    let mut broken = ResultEntry::new("local".into(), "broken-model".into());
+    broken.status = RunStatus::Error;
+    broken.error = Some(ApiError::InvalidResponse("test-only failure".into()));
+    app.results.push(broken);
     app.screen = Screen::Summary;
-    let text = render_text(&app, 100, 24);
-    assert!(text.contains("local-fast"));
-    assert!(text.contains("local-medium"));
-    assert!(text.contains("remote-best"));
-    assert!(!text.contains("local-slow"));
-    assert!(text.contains("40.0 TPS"));
-    assert!(text.contains("30.0 TPS"));
-    assert!(text.contains("20.0 TPS"));
+    let text = render_text(&app, 120, 32);
+    for expected in [
+        "local-fast",
+        "local-medium",
+        "local-slow",
+        "remote-best",
+        "broken-model",
+        "4 моделей",
+        "✔ 3",
+        "✖ 1",
+        "23.3",
+        "40.0 TPS",
+    ] {
+        assert!(text.contains(expected), "missing {expected:?}");
+    }
+    assert!(!text.contains("Топ 3 overall"));
 }
 
 #[test]
@@ -200,7 +212,7 @@ fn details_page_down_reveals_every_line_at_minimum_size() {
 }
 
 #[test]
-fn summary_page_down_reveals_all_winners_and_ranking_at_minimum_size() {
+fn summary_page_down_reveals_every_model_at_minimum_size() {
     let mut app = base_app();
     for index in 0..6_u64 {
         for (kind, tokens) in [("best", (40 - index) * 4), ("slow", 4)] {
@@ -216,36 +228,38 @@ fn summary_page_down_reveals_all_winners_and_ranking_at_minimum_size() {
     }
     app.screen = Screen::Summary;
     let text = render_scrolled_text(&mut app, 16);
-    assert!(text.contains("Лучшая модель каждого провайдера:"));
-    assert!(text.contains("Топ 3 overall:"));
     for index in 0..6 {
-        let winner = format!("provider-{index}: best-{index}");
-        assert!(text.contains(&winner), "missing provider winner {winner:?}");
+        for kind in ["best", "slow"] {
+            let model = format!("{kind}-{index}");
+            assert!(text.contains(&model), "missing model {model:?}");
+        }
     }
-    for expected in [
-        "1. provider-0 / best-0 — 40.0 TPS",
-        "2. provider-1 / best-1 — 39.0 TPS",
-        "3. provider-2 / best-2 — 38.0 TPS",
-    ] {
-        assert!(
-            text.contains(expected),
-            "missing overall ranking {expected:?}"
-        );
+    assert!(!text.contains("Топ 3 overall"));
+}
+
+fn assert_result_cursor_remains_visible(screen: Screen, width: u16) {
+    let mut app = base_app();
+    for index in 0..20 {
+        app.results.push(ResultEntry::new(
+            "local".into(),
+            format!("model-{index}"),
+        ));
     }
+    app.result_cursor = 19;
+    app.screen = screen;
+    let text = render_text(&app, width, 15);
+    assert!(text.contains("model-19"));
+    assert!(!text.contains("model-0"));
+}
+
+#[test]
+fn summary_cursor_remains_visible_beyond_the_viewport() {
+    assert_result_cursor_remains_visible(Screen::Summary, 120);
 }
 
 #[test]
 fn result_cursor_remains_visible_beyond_the_viewport() {
-    let mut app = base_app();
-    for index in 0..20 {
-        app.results
-            .push(ResultEntry::new("local".into(), format!("model-{index}")));
-    }
-    app.result_cursor = 19;
-    app.screen = Screen::Running;
-    let text = render_text(&app, 110, 15);
-    assert!(text.contains("model-19"));
-    assert!(!text.contains("model-0"));
+    assert_result_cursor_remains_visible(Screen::Running, 110);
 }
 
 #[test]
