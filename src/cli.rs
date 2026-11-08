@@ -94,23 +94,9 @@ pub fn resolve_providers(cli: &Cli) -> Result<Vec<Provider>, ConfigError> {
         providers.push(provider);
     }
 
-    if providers.is_empty() {
-        let api_key = cli
-            .api_key
-            .clone()
-            .or_else(|| env::var("PROVIDER_API_KEY").ok());
-        let (Some(base_url), Some(api_key)) = (&cli.base_url, api_key) else {
-            return Err(ConfigError::Invalid(
-                "no providers configured; supply --provider or both --base-url and --api-key"
-                    .into(),
-            ));
-        };
-        let provider = Provider {
-            name: provider_name(base_url),
-            base_url: base_url.clone(),
-            api_key,
-        };
-        provider.validate()?;
+    if providers.is_empty()
+        && let Some(provider) = direct_provider(cli)?
+    {
         providers.push(provider);
     }
 
@@ -144,6 +130,28 @@ fn load_configured_store(cli: &Cli) -> Result<Vec<Provider>, ConfigError> {
 
 fn has_explicit_providers(cli: &Cli) -> bool {
     !cli.providers.is_empty() || cli.base_url.is_some() || cli.api_key.is_some()
+}
+
+fn direct_provider(cli: &Cli) -> Result<Option<Provider>, ConfigError> {
+    if !has_explicit_providers(cli) {
+        return Ok(None);
+    }
+    let api_key = cli
+        .api_key
+        .clone()
+        .or_else(|| env::var("PROVIDER_API_KEY").ok());
+    let (Some(base_url), Some(api_key)) = (&cli.base_url, api_key) else {
+        return Err(ConfigError::Invalid(
+            "no providers configured; supply --provider or both --base-url and --api-key".into(),
+        ));
+    };
+    let provider = Provider {
+        name: provider_name(base_url),
+        base_url: base_url.clone(),
+        api_key,
+    };
+    provider.validate()?;
+    Ok(Some(provider))
 }
 
 pub fn into_app(cli: Cli) -> Result<App, ConfigError> {

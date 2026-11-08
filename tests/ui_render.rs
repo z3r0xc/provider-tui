@@ -87,19 +87,36 @@ fn dashboard_shows_metrics_and_never_the_full_key() {
 }
 
 #[test]
-fn details_show_the_complete_actionable_error() {
-    let app = app_with_error(
-        "API-ключ недействителен. Отредактируйте провайдера. Повторный запрос не изменит отказ сервера.",
-    );
-    assert_rendered_contains(
-        &app,
-        90,
-        24,
-        &[
-            "API-ключ недействителен",
-            "Повторный запрос не изменит отказ сервера",
-        ],
-    );
+fn details_and_dashboard_show_required_text() {
+    let cases = [
+        (
+            app_with_error(
+                "API-ключ недействителен. Отредактируйте провайдера. Повторный запрос не изменит отказ сервера.",
+            ),
+            90,
+            24,
+            vec![
+                "API-ключ недействителен",
+                "Повторный запрос не изменит отказ сервера",
+            ],
+        ),
+        (
+            app_with_successful_result(),
+            120,
+            20,
+            vec![
+                "1 провайдеров",
+                "параллельно=3",
+                "max_tokens=128",
+                "1/1",
+                "средний TPS 25.0",
+                "local/healthy-model",
+            ],
+        ),
+    ];
+    for (app, width, height, expected) in cases {
+        assert_rendered_contains(&app, width, height, &expected);
+    }
 }
 
 #[test]
@@ -215,4 +232,34 @@ fn summary_page_down_reveals_all_winners_and_ranking_at_minimum_size() {
             "missing overall ranking {expected:?}"
         );
     }
+}
+
+#[test]
+fn result_cursor_remains_visible_beyond_the_viewport() {
+    let mut app = base_app();
+    for index in 0..20 {
+        app.results
+            .push(ResultEntry::new("local".into(), format!("model-{index}")));
+    }
+    app.result_cursor = 19;
+    app.screen = Screen::Running;
+    let text = render_text(&app, 110, 15);
+    assert!(text.contains("model-19"));
+    assert!(!text.contains("model-0"));
+}
+
+#[test]
+fn provider_cursor_remains_visible_beyond_the_viewport() {
+    let mut app = base_app();
+    app.providers = (0..20)
+        .map(|index| Provider {
+            name: format!("provider-{index}"),
+            base_url: format!("https://provider-{index}.example/v1"),
+            api_key: "test-only-key".into(),
+        })
+        .collect();
+    app.provider_cursor = 19;
+    let text = render_text(&app, 110, 15);
+    assert!(text.contains("provider-19"));
+    assert!(!text.contains("provider-0"));
 }

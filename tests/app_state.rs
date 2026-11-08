@@ -52,7 +52,7 @@ fn focus_api_key(app: &mut App) {
 }
 
 fn replace_active_field(app: &mut App, value: &str) {
-    press(app, KeyCode::Char('u'));
+    press_with_modifiers(app, KeyCode::Char('u'), KeyModifiers::CONTROL);
     type_text(app, value);
 }
 
@@ -214,6 +214,8 @@ fn provider_form_submissions_validate_and_mutate_as_expected() {
 #[test]
 fn ctrl_u_clears_only_the_active_form_field() {
     let mut app = app_with_replacement_key("temporary");
+    press(&mut app, KeyCode::Char('u'));
+    assert_eq!(app.form.as_ref().unwrap().api_key, "temporaryu");
     assert_eq!(
         press_with_modifiers(&mut app, KeyCode::Char('u'), KeyModifiers::CONTROL),
         AppAction::None

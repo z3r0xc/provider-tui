@@ -36,7 +36,7 @@ pub fn render(frame: &mut Frame, app: &App) {
 
 fn render_results(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
     let rows = Layout::vertical([
-        Constraint::Length(3),
+        Constraint::Length(4),
         Constraint::Min(5),
         Constraint::Length(2),
     ])
@@ -52,13 +52,23 @@ fn render_results(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
         Screen::Details(index) => Some(*index),
         _ => Some(app.result_cursor),
     };
-    let table_rows = app.results.iter().enumerate().map(|(index, entry)| {
-        let mut row = result_row(entry, max_tps);
-        if selected == Some(index) {
-            row = row.style(Style::default().bg(Color::DarkGray));
-        }
-        row
-    });
+    let visible = rows[1].height.saturating_sub(3).max(1) as usize;
+    let offset = selected
+        .unwrap_or(0)
+        .saturating_sub(visible.saturating_sub(1));
+    let table_rows = app
+        .results
+        .iter()
+        .enumerate()
+        .skip(offset)
+        .take(visible)
+        .map(|(index, entry)| {
+            let mut row = result_row(entry, max_tps);
+            if selected == Some(index) {
+                row = row.style(Style::default().bg(Color::DarkGray));
+            }
+            row
+        });
     let header = Row::new([
         "Provider",
         "Model",
@@ -89,10 +99,11 @@ fn render_results(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
     .block(Block::bordered().title("Models"));
     frame.render_widget(table, rows[1]);
 
-    let footer = match &app.screen {
+    let keys = match &app.screen {
         Screen::Details(_) => "Esc — назад   q — выход",
         _ => "↑/↓ — выбор   Enter — подробнее   Esc — провайдеры   q — выход",
     };
+    let footer = vec![Line::from(progress_line(app)), Line::from(keys)];
     frame.render_widget(Paragraph::new(footer), rows[2]);
 
     if let Screen::Details(index) = &app.screen {
@@ -111,14 +122,72 @@ fn render_header(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
             RunStatus::Error => errors += 1,
         }
     }
-    let text = format!(
-        "{} моделей   ⏳ {waiting}   ● {running}   ✔ {done}   ✖ {errors}",
-        app.results.len()
-    );
+    let selected_providers = app
+        .providers
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| app.is_selected(*index))
+        .count();
+    let elapsed = app
+        .run_started_at
+        .map(|started| started.elapsed().as_secs())
+        .unwrap_or(0);
+    let lines = vec![
+        Line::from(format!(
+            "{selected_providers} провайдеров · {} моделей · ⏳ {waiting} · ● {running} · ✔ {done} · ✖ {errors}",
+            app.results.len()
+        )),
+        Line::from(format!(
+            "параллельно={} · max_tokens={} · прошло={elapsed}s",
+            app.options.concurrency, app.options.max_tokens
+        )),
+    ];
     frame.render_widget(
-        Paragraph::new(text).block(Block::bordered().title("Проверка провайдеров")),
+        Paragraph::new(lines).block(Block::bordered().title("Проверка провайдеров")),
         area,
     );
+}
+
+fn progress_line(app: &App) -> String {
+    let finished = app
+        .results
+        .iter()
+        .filter(|entry| matches!(entry.status, RunStatus::Done | RunStatus::Error))
+        .count();
+    let errors = app
+        .results
+        .iter()
+        .filter(|entry| entry.status == RunStatus::Error)
+        .count();
+    let mut line = format!("{finished}/{} · ошибок {errors}", app.results.len());
+    let successful: Vec<&ResultEntry> = app
+        .results
+        .iter()
+        .filter(|entry| entry.status == RunStatus::Done)
+        .collect();
+    let tps_values: Vec<f64> = successful
+        .iter()
+        .filter_map(|entry| entry.metrics.tps())
+        .collect();
+    if !tps_values.is_empty() {
+        let average = tps_values.iter().sum::<f64>() / tps_values.len() as f64;
+        line.push_str(&format!(" · средний TPS {average:.1}"));
+        if let Some(leader) = successful.iter().max_by(|left, right| {
+            left.metrics
+                .tps()
+                .unwrap_or(0.0)
+                .partial_cmp(&right.metrics.tps().unwrap_or(0.0))
+                .unwrap_or(Ordering::Equal)
+        }) {
+            line.push_str(&format!(
+                " · 🏆 {}/{} ({:.1} t/s)",
+                leader.provider,
+                leader.model,
+                leader.metrics.tps().unwrap_or(0.0)
+            ));
+        }
+    }
+    line
 }
 
 fn result_row(entry: &ResultEntry, max_tps: f64) -> Row<'_> {
@@ -250,24 +319,34 @@ fn render_summary(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
 
 fn render_providers(frame: &mut Frame, app: &App, area: ratatui::layout::Rect) {
     let rows = Layout::vertical([Constraint::Min(5), Constraint::Length(2)]).split(area);
-    let table_rows = app.providers.iter().enumerate().map(|(index, provider)| {
-        let cursor = if index == app.provider_cursor {
-            "▶"
-        } else {
-            " "
-        };
-        let selected = if app.is_selected(index) { "x" } else { " " };
-        let row = Row::new([
-            Cell::from(format!("{cursor} [{selected}] {}", provider.name)),
-            Cell::from(provider.base_url.as_str()),
-            Cell::from(provider.masked_key()),
-        ]);
-        if index == app.provider_cursor {
-            row.style(Style::default().bg(Color::DarkGray))
-        } else {
-            row
-        }
-    });
+    let visible = rows[0].height.saturating_sub(3).max(1) as usize;
+    let offset = app
+        .provider_cursor
+        .saturating_sub(visible.saturating_sub(1));
+    let table_rows = app
+        .providers
+        .iter()
+        .enumerate()
+        .skip(offset)
+        .take(visible)
+        .map(|(index, provider)| {
+            let cursor = if index == app.provider_cursor {
+                "▶"
+            } else {
+                " "
+            };
+            let selected = if app.is_selected(index) { "x" } else { " " };
+            let row = Row::new([
+                Cell::from(format!("{cursor} [{selected}] {}", provider.name)),
+                Cell::from(provider.base_url.as_str()),
+                Cell::from(provider.masked_key()),
+            ]);
+            if index == app.provider_cursor {
+                row.style(Style::default().bg(Color::DarkGray))
+            } else {
+                row
+            }
+        });
     let table = Table::new(
         table_rows,
         [
@@ -335,7 +414,7 @@ fn render_form(frame: &mut Frame, form: &ProviderForm, area: ratatui::layout::Re
         .collect();
     lines.push(Line::from(""));
     lines.push(Line::from(
-        "Tab — следующее поле   Enter — сохранить   Esc — отмена",
+        "Tab — следующее поле   Ctrl+U — очистить   Enter — сохранить   Esc — отмена",
     ));
     if let Some(error) = &form.error {
         lines.push(Line::from(format!("Ошибка: {error}")).style(Style::default().fg(Color::Red)));

@@ -183,6 +183,7 @@ pub struct App {
     pub confirm_delete: bool,
     pub scroll_offset: u16,
     pub options: RunOptions,
+    pub run_started_at: Option<Instant>,
     config_path: PathBuf,
     selection: Vec<bool>,
     tasks: Vec<JoinHandle<()>>,
@@ -206,6 +207,7 @@ impl App {
             confirm_delete: false,
             scroll_offset: 0,
             options,
+            run_started_at: None,
             config_path,
             selection,
             tasks: Vec::new(),
@@ -319,9 +321,7 @@ impl App {
                 self.cycle_form_field(key.code);
                 AppAction::None
             }
-            KeyCode::Char('u')
-                if key.modifiers.is_empty() || key.modifiers.contains(KeyModifiers::CONTROL) =>
-            {
+            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.edit_active_field(String::clear);
                 AppAction::None
             }
@@ -527,6 +527,7 @@ impl App {
         self.results.clear();
         self.result_cursor = 0;
         self.scroll_offset = 0;
+        self.run_started_at = Some(Instant::now());
         self.change_screen(Screen::Running);
         self.form = None;
         self.confirm_delete = false;

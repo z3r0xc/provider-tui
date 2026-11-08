@@ -73,6 +73,13 @@ fn zero_concurrency_is_rejected() {
 }
 
 #[test]
+fn empty_store_opens_the_provider_manager_instead_of_failing() {
+    let cli = cli_with_missing_store("first-run-empty", &[]);
+    assert!(resolve_providers(&cli).unwrap().is_empty());
+    assert!(into_app(cli).unwrap().providers.is_empty());
+}
+
+#[test]
 fn duplicate_derived_names_get_stable_suffixes() {
     let cli = cli_with_missing_store(
         "derived-names",
@@ -212,7 +219,6 @@ fn file_entries_precede_pairs_and_ignore_fallback_credentials() {
 fn missing_fallback_credentials_are_validation_errors() {
     let config = missing_store("missing-credentials");
     for extra in [
-        vec![],
         vec!["--base-url", "https://api.example.com/v1"],
         vec!["--api-key", "test-only-key"],
     ] {
@@ -389,7 +395,12 @@ fn binary_startup_errors_before_fullscreen_initialization() {
     let config = missing_store("binary-startup-error");
     let output = Command::new(env!("CARGO_BIN_EXE_provider-tui"))
         .env_remove("PROVIDER_API_KEY")
-        .args(["--config", config.to_str().unwrap()])
+        .args([
+            "--config",
+            config.to_str().unwrap(),
+            "--base-url",
+            "https://api.startup.example/v1",
+        ])
         .output()
         .unwrap();
     assert!(!output.status.success());
