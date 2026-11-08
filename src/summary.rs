@@ -47,21 +47,18 @@ fn summarize_provider(
             RunStatus::Error => errors += 1,
             RunStatus::Running | RunStatus::Waiting => {}
         }
-        if entry.status == RunStatus::Done {
-            if let Some(tps) = entry.metrics.tps() {
-                tps_sum += tps;
-                tps_count += 1;
-            }
+        if entry.status == RunStatus::Done
+            && let Some(tps) = entry.metrics.tps()
+        {
+            tps_sum += tps;
+            tps_count += 1;
         }
     }
     let average_tps = (tps_count > 0).then(|| tps_sum / tps_count as f64);
     let best_model = model_indices.iter().find_map(|index| {
         let entry = &results[*index];
         if entry.status == RunStatus::Done {
-            entry
-                .metrics
-                .tps()
-                .map(|tps| (entry.model.clone(), tps))
+            entry.metrics.tps().map(|tps| (entry.model.clone(), tps))
         } else {
             None
         }
@@ -105,6 +102,26 @@ fn status_rank(status: RunStatus) -> u8 {
     }
 }
 
+fn summary_cursor_offset(groups: &[ProviderSummary], cursor: usize, visible: usize) -> usize {
+    let rows = groups.iter().flat_map(|group| {
+        std::iter::once((None, 2)).chain(group.model_indices.iter().map(|index| (Some(*index), 1)))
+    });
+    let row_count = rows.clone().count();
+    let Some(selected) = rows.clone().position(|(index, _)| index == Some(cursor)) else {
+        return 0;
+    };
+    let mut height = 0;
+    let mut offset = selected;
+    for (distance, (_, row_height)) in rows.rev().skip(row_count - selected - 1).enumerate() {
+        if height + row_height > visible {
+            break;
+        }
+        height += row_height;
+        offset = selected - distance;
+    }
+    offset
+}
+
 pub fn render_summary<'a>(
     frame: &mut Frame,
     app: &'a App,
@@ -120,20 +137,7 @@ pub fn render_summary<'a>(
         .filter_map(|entry| entry.metrics.tps())
         .fold(0.0_f64, f64::max);
 
-    let mut flattened_position = 0_usize;
-    let mut selected_position: Option<usize> = None;
-    for group in &groups {
-        flattened_position += 1;
-        for index in &group.model_indices {
-            if *index == app.result_cursor {
-                selected_position = Some(flattened_position);
-            }
-            flattened_position += 1;
-        }
-    }
-    let cursor_offset = selected_position
-        .unwrap_or(0)
-        .saturating_sub(visible.saturating_sub(1));
+    let cursor_offset = summary_cursor_offset(&groups, app.result_cursor, visible);
     let offset = (app.scroll_offset as usize).max(cursor_offset);
 
     let row_renderer = &row_renderer;
@@ -176,12 +180,19 @@ pub fn render_summary<'a>(
                 if index == app.result_cursor {
                     row = row.style(Style::default().bg(Color::DarkGray));
                 }
-                row
+                (1, row)
             });
-            std::iter::once(header).chain(model_rows)
+            std::iter::once((2, header)).chain(model_rows)
         })
         .skip(offset)
-        .take(visible);
+        .scan(0, |height, (row_height, row)| {
+            if *height + row_height > visible {
+                None
+            } else {
+                *height += row_height;
+                Some(row)
+            }
+        });
     let header = Row::new([
         "Provider",
         "Model",

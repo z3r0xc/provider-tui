@@ -237,13 +237,26 @@ fn summary_page_down_reveals_every_model_at_minimum_size() {
     assert!(!text.contains("Топ 3 overall"));
 }
 
+#[test]
+fn summary_last_model_remains_visible_across_provider_headers() {
+    let mut app = base_app();
+    for index in 0..12 {
+        app.results.push(ResultEntry::new(
+            format!("provider-{}", index / 2),
+            format!("model-{index}"),
+        ));
+    }
+    app.result_cursor = 11;
+    app.screen = Screen::Summary;
+    let text = render_text(&app, 120, 15);
+    assert!(text.contains("model-11"));
+}
+
 fn assert_result_cursor_remains_visible(screen: Screen, width: u16) {
     let mut app = base_app();
     for index in 0..20 {
-        app.results.push(ResultEntry::new(
-            "local".into(),
-            format!("model-{index}"),
-        ));
+        app.results
+            .push(ResultEntry::new("local".into(), format!("model-{index}")));
     }
     app.result_cursor = 19;
     app.screen = screen;
