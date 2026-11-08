@@ -164,14 +164,14 @@ pub fn render_summary<'a>(
                         .fg(Color::Magenta)
                         .add_modifier(Modifier::BOLD),
                 ),
-                Cell::from(format!("{total} моделей · best {best_model}")),
+                Cell::from(format!("{total} моделей")),
                 Cell::from(format!("✔ {done} · ✖ {errors}")),
                 Cell::from(average),
                 Cell::default(),
                 Cell::default(),
                 Cell::default(),
                 Cell::from(best),
-                Cell::default(),
+                Cell::from(best_model),
             ])
             .bottom_margin(1);
             let model_rows = model_indices.into_iter().map(move |index| {
