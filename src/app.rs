@@ -221,11 +221,16 @@ impl App {
         self.selection.get(index).copied().unwrap_or(false)
     }
 
+    fn is_quit_key(&self, key: &KeyEvent) -> bool {
+        (key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c'))
+            || (self.form.is_none() && key.modifiers.is_empty() && key.code == KeyCode::Char('q'))
+    }
+
     pub fn handle_key(&mut self, key: KeyEvent) -> AppAction {
         if key.kind == KeyEventKind::Release {
             return AppAction::None;
         }
-        if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
+        if self.is_quit_key(&key) {
             return AppAction::Quit;
         }
         if self.form.is_some() {

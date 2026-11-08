@@ -249,6 +249,20 @@ fn ctrl_c_always_quits_and_result_keys_navigate() {
 }
 
 #[test]
+fn q_quits_from_result_screens_but_not_from_text_forms() {
+    let mut app = app();
+    set_result_statuses(&mut app, &[RunStatus::Done]);
+    for screen in [Screen::Running, Screen::Details(0), Screen::Summary] {
+        app.screen = screen;
+        assert_eq!(press(&mut app, KeyCode::Char('q')), AppAction::Quit);
+    }
+    app.screen = Screen::Providers;
+    press(&mut app, KeyCode::Char('a'));
+    assert_eq!(press(&mut app, KeyCode::Char('q')), AppAction::None);
+    assert_eq!(app.form.unwrap().name, "q");
+}
+
+#[test]
 fn provider_navigation_handles_boundaries_and_empty_lists() {
     let mut app = app_with_providers(3);
     assert!(!app.is_selected(3));
