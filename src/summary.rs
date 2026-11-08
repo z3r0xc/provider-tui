@@ -122,6 +122,13 @@ fn summary_cursor_offset(groups: &[ProviderSummary], cursor: usize, visible: usi
     offset
 }
 
+pub fn ordered_model_indices(results: &[ResultEntry]) -> Vec<usize> {
+    summarize(results)
+        .into_iter()
+        .flat_map(|group| group.model_indices)
+        .collect()
+}
+
 pub fn render_summary<'a>(
     frame: &mut Frame,
     app: &'a App,
@@ -164,14 +171,14 @@ pub fn render_summary<'a>(
                         .fg(Color::Magenta)
                         .add_modifier(Modifier::BOLD),
                 ),
-                Cell::from(format!("{total} моделей")),
+                Cell::from(format!("{total} моделей|{best_model}")),
                 Cell::from(format!("✔ {done} · ✖ {errors}")),
                 Cell::from(average),
                 Cell::default(),
                 Cell::default(),
                 Cell::default(),
                 Cell::from(best),
-                Cell::from(best_model),
+                Cell::default(),
             ])
             .bottom_margin(1);
             let model_rows = model_indices.into_iter().map(move |index| {

@@ -174,7 +174,7 @@ fn summary_contains_every_model_and_provider_statistics() {
         "local-slow",
         "remote-best",
         "broken-model",
-        "4 моделей",
+        "4 моделей|local-fast",
         "✔ 3",
         "✖ 1",
         "23.3",

@@ -504,7 +504,23 @@ impl App {
     }
 
     fn move_result_cursor(&mut self, direction: isize) {
-        let next = if self.results.is_empty() {
+        let next = if matches!(self.screen, Screen::Summary | Screen::Details(_)) {
+            let order = crate::summary::ordered_model_indices(&self.results);
+            if order.is_empty() {
+                0
+            } else {
+                let position = order
+                    .iter()
+                    .position(|index| *index == self.result_cursor)
+                    .unwrap_or(0);
+                let next_position = if direction < 0 {
+                    position.saturating_sub(1)
+                } else {
+                    (position + 1).min(order.len() - 1)
+                };
+                order[next_position]
+            }
+        } else if self.results.is_empty() {
             0
         } else if direction < 0 {
             self.result_cursor.saturating_sub(1)

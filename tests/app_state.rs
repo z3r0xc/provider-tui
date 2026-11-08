@@ -265,6 +265,39 @@ fn q_quits_from_result_screens_but_not_from_text_forms() {
 }
 
 #[test]
+fn summary_navigation_follows_sorted_flattened_model_order() {
+    let mut app = app();
+    for (provider, model, tokens) in [
+        ("remote", "remote-best", 120),
+        ("local", "local-slow", 40),
+        ("local", "local-fast", 160),
+    ] {
+        let mut row = ResultEntry::new(provider.into(), model.into());
+        row.status = RunStatus::Done;
+        row.metrics = provider_tui::api::ModelMetrics {
+            total: Some(std::time::Duration::from_secs(4)),
+            tokens,
+            ..provider_tui::api::ModelMetrics::default()
+        };
+        app.results.push(row);
+    }
+    app.screen = Screen::Summary;
+    assert_eq!(
+        provider_tui::summary::ordered_model_indices(&app.results),
+        vec![2, 1, 0]
+    );
+    app.result_cursor = 2;
+    press(&mut app, KeyCode::Down);
+    assert_eq!(app.result_cursor, 1);
+    press(&mut app, KeyCode::Down);
+    assert_eq!(app.result_cursor, 0);
+    press(&mut app, KeyCode::Up);
+    assert_eq!(app.result_cursor, 1);
+    press(&mut app, KeyCode::Up);
+    assert_eq!(app.result_cursor, 2);
+}
+
+#[test]
 fn provider_navigation_handles_boundaries_and_empty_lists() {
     let mut app = app_with_providers(3);
     assert!(!app.is_selected(3));
