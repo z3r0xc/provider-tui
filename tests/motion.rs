@@ -12,7 +12,11 @@ fn frames_are_deterministic_and_linear() {
 
 #[test]
 fn reduced_motion_is_a_static_running_indicator() {
-    for elapsed in [Duration::ZERO, Duration::from_millis(100), Duration::from_secs(60)] {
+    for elapsed in [
+        Duration::ZERO,
+        Duration::from_millis(100),
+        Duration::from_secs(60),
+    ] {
         assert_eq!(frame(elapsed, true), "●");
     }
 }
