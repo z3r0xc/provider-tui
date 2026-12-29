@@ -1,6 +1,7 @@
 use provider_core::{
     config::Provider,
     run::{ResultEntry, RunOptions, RunStatus},
+    storage::{EncryptedDb, KeyMode},
 };
 use provider_tui::app::{App, Screen};
 use ratatui::{Terminal, backend::TestBackend};
@@ -16,7 +17,7 @@ fn running_app(elapsed: Duration) -> App {
             base_url: "http://127.0.0.1:8080/v1".into(),
             api_key: "test-only-key".into(),
         }],
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     );
     let mut row = ResultEntry::new("local".into(), "running-model".into());

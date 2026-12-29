@@ -1,20 +1,9 @@
 use provider_core::{
     config::ConfigError,
     run::RunOptions,
-    settings::{SavedOptions, load_settings, save_settings},
+    settings::SavedOptions,
 };
-use std::{
-    fs,
-    path::PathBuf,
-    time::Duration,
-};
-
-fn temp_path(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "provider-core-settings-{}-{name}.json",
-        std::process::id()
-    ))
-}
+use std::time::Duration;
 
 #[test]
 fn defaults_match_run_options_and_round_trip() {
@@ -37,25 +26,6 @@ fn defaults_match_run_options_and_round_trip() {
 }
 
 #[test]
-fn missing_settings_file_returns_none_and_save_load_round_trips() {
-    let path = temp_path("round-trip");
-    let _ = fs::remove_file(&path);
-    assert!(load_settings(&path).unwrap().is_none());
-
-    let saved = SavedOptions {
-        filters: vec!["glm".into()],
-        prompt: "привет".into(),
-        max_tokens: 32,
-        concurrency: 4,
-        timeout_secs: 30.5,
-    };
-    save_settings(&path, &saved).unwrap();
-    assert_eq!(load_settings(&path).unwrap(), Some(saved));
-    assert!(!path.with_extension("json.tmp").exists());
-    fs::remove_file(path).unwrap();
-}
-
-#[test]
 fn rejects_invalid_concurrency_max_tokens_and_timeout() {
     let invalid = |mutate: &dyn Fn(&mut SavedOptions)| {
         let mut options = SavedOptions::default();
@@ -70,15 +40,4 @@ fn rejects_invalid_concurrency_max_tokens_and_timeout() {
     assert!(invalid(&|options| options.timeout_secs = -1.0).contains("таймаут"));
     assert!(invalid(&|options| options.timeout_secs = f64::NAN).contains("таймаут"));
     assert!(invalid(&|options| options.timeout_secs = f64::INFINITY).contains("таймаут"));
-}
-
-#[test]
-fn invalid_settings_json_reports_json_error() {
-    let path = temp_path("bad-json");
-    fs::write(&path, "not json").unwrap();
-    assert!(matches!(
-        load_settings(&path).unwrap_err(),
-        ConfigError::Json(_)
-    ));
-    fs::remove_file(path).unwrap();
 }

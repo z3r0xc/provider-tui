@@ -4,6 +4,7 @@ use provider_core::{
     api::{ApiError, ModelMetrics},
     config::Provider,
     run::{ApiEvent, ResultEntry, RunOptions, RunStatus, round_robin_models},
+    storage::{EncryptedDb, KeyMode},
 };
 use provider_tui::app::{App, Screen};
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
@@ -46,7 +47,7 @@ async fn invalid_provider_does_not_cancel_a_healthy_provider() {
             provider_for("bad", unauthorized.address()),
             provider_for("good", healthy.address()),
         ],
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     );
     run_to_summary(&mut app).await;
@@ -112,7 +113,7 @@ async fn empty_discovery_and_model_failure_both_reach_summary() {
             provider_for("empty", empty.address()),
             provider_for("broken", failing.address()),
         ],
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     );
     run_to_summary(&mut app).await;
@@ -137,7 +138,7 @@ async fn empty_discovery_and_model_failure_both_reach_summary() {
 fn events_update_only_the_exact_provider_model_row() {
     let mut app = App::new(
         Vec::new(),
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     );
     app.run.results = vec![
@@ -224,7 +225,7 @@ fn events_update_only_the_exact_provider_model_row() {
 fn queued_events_after_cancel_cannot_finish_the_run() {
     let mut app = App::new(
         Vec::new(),
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     );
     app.run.results
@@ -251,7 +252,7 @@ async fn events_from_a_previous_run_cannot_mutate_the_new_run() {
             base_url: "http://127.0.0.1:9/v1".into(),
             api_key: "test-only-key".into(),
         }],
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     );
     let stale = ApiEvent::ModelFinished {
@@ -279,7 +280,7 @@ async fn events_from_a_previous_run_cannot_mutate_the_new_run() {
 async fn no_selected_providers_finishes_without_tasks() {
     let mut app = App::new(
         Vec::new(),
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     );
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();

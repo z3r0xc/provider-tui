@@ -1,15 +1,62 @@
 use clap::Parser;
-use provider_core::config::Provider;
+use provider_core::{
+    config::Provider,
+    secrets::{SecretError, SecretStore},
+    storage::EncryptedDb,
+};
 use provider_tui::cli::{Cli, into_app, resolve_providers};
-use std::{fs, path::PathBuf, process::Command, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{Arc, Once},
+    time::Duration,
+};
+
+struct FailingSecrets;
+
+impl SecretStore for FailingSecrets {
+    fn get(&self, _account: &str) -> Result<Option<String>, SecretError> {
+        Err(SecretError("keyring unavailable".into()))
+    }
+
+    fn set(&self, _account: &str, _secret: &str) -> Result<(), SecretError> {
+        Err(SecretError("keyring unavailable".into()))
+    }
+
+    fn delete(&self, _account: &str) -> Result<(), SecretError> {
+        Err(SecretError("keyring unavailable".into()))
+    }
+}
+
+/// Forces keyfile mode so CLI tests never touch the real OS keyring.
+fn allow_keyfile_only() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| unsafe {
+        std::env::set_var("PROVIDER_TUI_KEYFILE_ONLY", "1");
+    });
+}
 
 fn missing_store(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "provider-tui-cli-{}-{name}.json",
+    allow_keyfile_only();
+    let dir = std::env::temp_dir().join(format!(
+        "provider-tui-cli-{}-{name}",
         std::process::id()
     ));
-    let _ = fs::remove_file(&path);
-    path
+    let _ = fs::remove_dir_all(&dir);
+    dir.join("providertui.db")
+}
+
+fn write_db(path: &Path, providers: &[Provider]) {
+    allow_keyfile_only();
+    let db = EncryptedDb::open_with_secrets(path, Arc::new(FailingSecrets)).unwrap();
+    db.save_providers(providers).unwrap();
+}
+
+fn cleanup(path: &Path) {
+    if let Some(parent) = path.parent() {
+        let _ = fs::remove_dir_all(parent);
+    }
 }
 
 fn cli_with_missing_store(name: &str, args: &[&str]) -> Cli {
@@ -97,14 +144,32 @@ fn duplicate_derived_names_get_stable_suffixes() {
 #[test]
 fn suffixes_skip_names_that_are_already_in_use() {
     let config = missing_store("suffix-collision");
-    fs::write(
+    write_db(
         &config,
-        r#"[{"name":"example","base_url":"https://one.example/v1","api_key":"key-one"},{"name":"example-2","base_url":"https://two.example/v1","api_key":"key-two"},{"name":"example","base_url":"https://three.example/v1","api_key":"key-three"}]"#,
-    )
+        &[
+            Provider {
+                name: "example".into(),
+                base_url: "https://one.example/v1".into(),
+                api_key: "key-one".into(),
+            },
+            Provider {
+                name: "example-2".into(),
+                base_url: "https://two.example/v1".into(),
+                api_key: "key-two".into(),
+            },
+        ],
+    );
+    let cli = Cli::try_parse_from([
+        "provider-tui",
+        "--config",
+        config.to_str().unwrap(),
+        "--provider",
+        "https://example.com/v1",
+        "key-three",
+    ])
     .unwrap();
-    let cli = Cli::try_parse_from(["provider-tui", "--config", config.to_str().unwrap()]).unwrap();
     let providers = resolve_providers(&cli).unwrap();
-    fs::remove_file(config).unwrap();
+    cleanup(&config);
     let names = provider_names(providers);
     assert_eq!(names, vec!["example", "example-2", "example-3"]);
 }
@@ -183,11 +248,14 @@ fn explicit_credentials_are_the_fallback() {
 #[test]
 fn file_entries_precede_pairs_and_ignore_fallback_credentials() {
     let config = missing_store("combined");
-    fs::write(
+    write_db(
         &config,
-        "[{\"name\":\"file\",\"base_url\":\"https://file.example/v1\",\"api_key\":\"file-key\"}]",
-    )
-    .unwrap();
+        &[Provider {
+            name: "file".into(),
+            base_url: "https://file.example/v1".into(),
+            api_key: "file-key".into(),
+        }],
+    );
     let cli = Cli::try_parse_from([
         "provider-tui",
         "--providers-file",
@@ -202,7 +270,7 @@ fn file_entries_precede_pairs_and_ignore_fallback_credentials() {
     ])
     .unwrap();
     let providers = resolve_providers(&cli).unwrap();
-    fs::remove_file(config).unwrap();
+    cleanup(&config);
     assert_eq!(providers.len(), 2);
     assert_eq!(providers[0].name, "file");
     assert_eq!(providers[1].name, "pair");
@@ -222,6 +290,7 @@ fn missing_fallback_credentials_are_validation_errors() {
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_provider-tui"))
             .env_remove("PROVIDER_API_KEY")
+            .env("PROVIDER_TUI_KEYFILE_ONLY", "1")
             .args(["--config", config.to_str().unwrap()])
             .args(extra)
             .output()
@@ -234,28 +303,35 @@ fn missing_fallback_credentials_are_validation_errors() {
 fn environment_compatibility_runs_in_isolation() {
     let env_store = missing_store("environment-store");
     let explicit_store = missing_store("explicit-store");
-    fs::write(
+    write_db(
         &env_store,
-        r#"[{"name":"from-env","base_url":"https://env.example/v1","api_key":"env-file-key"}]"#,
-    )
-    .unwrap();
-    fs::write(
+        &[Provider {
+            name: "from-env".into(),
+            base_url: "https://env.example/v1".into(),
+            api_key: "env-file-key".into(),
+        }],
+    );
+    write_db(
         &explicit_store,
-        r#"[{"name":"from-explicit","base_url":"https://explicit.example/v1","api_key":"explicit-file-key"}]"#,
-    )
-    .unwrap();
+        &[Provider {
+            name: "from-explicit".into(),
+            base_url: "https://explicit.example/v1".into(),
+            api_key: "explicit-file-key".into(),
+        }],
+    );
     let direct_store = missing_store("environment-direct");
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "environment_compatibility_helper", "--nocapture"])
         .env("PROVIDER_TUI_TEST_ENV_HELPER", "1")
-        .env("PROVIDER_TUI_CONFIG", &env_store)
+        .env("PROVIDER_TUI_DB", &env_store)
+        .env("PROVIDER_TUI_KEYFILE_ONLY", "1")
         .env("PROVIDER_API_KEY", "env-key")
         .env("PROVIDER_TUI_TEST_EXPLICIT_STORE", &explicit_store)
         .env("PROVIDER_TUI_TEST_DIRECT_STORE", &direct_store)
         .output()
         .unwrap();
-    fs::remove_file(env_store).unwrap();
-    fs::remove_file(explicit_store).unwrap();
+    cleanup(&env_store);
+    cleanup(&explicit_store);
     assert!(
         output.status.success(),
         "stdout: {}\nstderr: {}",
@@ -269,6 +345,7 @@ fn environment_compatibility_helper() {
     if std::env::var_os("PROVIDER_TUI_TEST_ENV_HELPER").is_none() {
         return;
     }
+    allow_keyfile_only();
 
     let cli = Cli::try_parse_from(["provider-tui"]).unwrap();
     let providers = resolve_providers(&cli).unwrap();
@@ -356,6 +433,7 @@ fn into_app_constructs_the_selected_provider_state() {
             api_key: "test-only-key".into(),
         }]
     );
+    cleanup(&config);
 }
 
 #[test]
@@ -373,7 +451,8 @@ fn masked_keys_cover_ascii_length_boundary_and_non_ascii_input() {
 #[test]
 fn binary_help_exposes_the_real_cli() {
     let output = Command::new(env!("CARGO_BIN_EXE_provider-tui"))
-        .env_remove("PROVIDER_TUI_CONFIG")
+        .env_remove("PROVIDER_TUI_DB")
+        .env_remove("PROVIDER_TUI_KEYFILE_ONLY")
         .arg("--help")
         .output()
         .unwrap();
@@ -384,8 +463,12 @@ fn binary_help_exposes_the_real_cli() {
     assert!(stdout.contains("--providers-file"));
     assert!(stdout.contains("-p, --prompt"));
     assert!(stdout.contains("-t, --timeout"));
-    let default_config = dirs::home_dir().unwrap().join(".provider_tui.json");
-    assert!(stdout.contains(default_config.to_str().unwrap()));
+    assert!(stdout.contains("Encrypted provider database"));
+    let default_db = dirs::home_dir()
+        .unwrap()
+        .join(".providertui")
+        .join("providertui.db");
+    assert!(stdout.contains(default_db.to_str().unwrap()));
 }
 
 #[test]
@@ -393,6 +476,7 @@ fn binary_startup_errors_before_fullscreen_initialization() {
     let config = missing_store("binary-startup-error");
     let output = Command::new(env!("CARGO_BIN_EXE_provider-tui"))
         .env_remove("PROVIDER_API_KEY")
+        .env("PROVIDER_TUI_KEYFILE_ONLY", "1")
         .args([
             "--config",
             config.to_str().unwrap(),
@@ -410,4 +494,5 @@ fn binary_startup_errors_before_fullscreen_initialization() {
     );
     assert!(!stdout.contains("\u{1b}[?1049h"));
     assert!(!stderr.contains("\u{1b}[?1049h"));
+    cleanup(&config);
 }

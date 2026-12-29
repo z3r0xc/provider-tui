@@ -1,14 +1,11 @@
 use provider_core::{
     api::{ApiError, ModelMetrics},
-    history::{
-        HistoryRecord, append_record, export_csv, export_json, load_history, now_ms, remove_record,
-    },
+    history::{HistoryRecord, export_csv, export_json, now_ms},
     run::{ResultEntry, RunOptions, RunStatus},
     settings::SavedOptions,
 };
 use std::{
     fs,
-    io::Write,
     path::PathBuf,
     time::Duration,
 };
@@ -45,13 +42,7 @@ fn record(id: &str) -> HistoryRecord {
         ResultEntry::new("local".into(), "pending".into()),
     ];
     results[1].error = Some(ApiError::Timeout);
-    HistoryRecord::from_run(
-        id.into(),
-        1_000,
-        5_000,
-        &RunOptions::default(),
-        &results,
-    )
+    HistoryRecord::from_run(id.into(), 1_000, 5_000, &RunOptions::default(), &results)
 }
 
 #[test]
@@ -84,40 +75,6 @@ fn record_from_run_maps_statuses_metrics_and_options() {
 #[test]
 fn now_ms_is_unix_time() {
     assert!(now_ms() > 1_700_000_000_000);
-}
-
-#[test]
-fn append_and_load_round_trip_skipping_malformed_lines() {
-    let dir = temp_dir("append");
-    let path = dir.join("history.jsonl");
-    assert!(load_history(&path).unwrap().is_empty());
-
-    let first = record("run-1");
-    let second = record("run-2");
-    append_record(&path, &first).unwrap();
-    {
-        let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
-        writeln!(file, "not a json line").unwrap();
-    }
-    append_record(&path, &second).unwrap();
-    assert_eq!(load_history(&path).unwrap(), vec![first, second]);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn remove_record_rewrites_atomically_and_reports_missing() {
-    let dir = temp_dir("remove");
-    let path = dir.join("history.jsonl");
-    let first = record("run-1");
-    let second = record("run-2");
-    append_record(&path, &first).unwrap();
-    append_record(&path, &second).unwrap();
-
-    assert!(remove_record(&path, "run-1").unwrap());
-    assert_eq!(load_history(&path).unwrap(), vec![second.clone()]);
-    assert!(!remove_record(&path, "missing").unwrap());
-    assert_eq!(load_history(&path).unwrap(), vec![second]);
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]

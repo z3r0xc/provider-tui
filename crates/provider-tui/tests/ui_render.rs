@@ -3,6 +3,7 @@ use provider_core::{
     api::{ApiError, ModelMetrics},
     config::Provider,
     run::{ResultEntry, RunOptions, RunStatus},
+    storage::{EncryptedDb, KeyMode},
 };
 use provider_tui::{app::{App, Screen}, ui::render};
 use ratatui::{Terminal, backend::TestBackend};
@@ -15,7 +16,7 @@ fn base_app() -> App {
             base_url: "http://127.0.0.1:8080/v1".into(),
             api_key: "12345678-secret-tail".into(),
         }],
-        PathBuf::from("unused.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     )
 }

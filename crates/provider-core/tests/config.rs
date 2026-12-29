@@ -1,9 +1,5 @@
-use provider_core::config::{ConfigError, Provider, load_store, provider_name, save_store};
-use std::{fs, io, path::PathBuf};
-
-fn temp_config(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("provider-tui-{}-{name}.json", std::process::id()))
-}
+use provider_core::config::{ConfigError, Provider, provider_name};
+use std::io;
 
 fn provider(name: &str, base_url: &str, api_key: &str) -> Provider {
     Provider {
@@ -21,41 +17,6 @@ fn masks_ascii_keys_without_exposing_the_middle() {
         provider.endpoint("models").unwrap().as_str(),
         "https://api.samp.team/v1/models"
     );
-}
-
-#[test]
-fn missing_store_is_empty_and_saved_store_round_trips() {
-    let path = temp_config("round-trip");
-    let _ = fs::remove_file(&path);
-    assert!(load_store(&path).unwrap().is_empty());
-    let providers = vec![Provider {
-        name: "local".into(),
-        base_url: "http://127.0.0.1:8080/v1".into(),
-        api_key: "test-only-key".into(),
-    }];
-    save_store(&path, &providers).unwrap();
-    assert_eq!(load_store(&path).unwrap(), providers);
-    let replacement = vec![provider(
-        "replacement",
-        "https://api.example.com/v1",
-        "changed-test-only-key",
-    )];
-    save_store(&path, &replacement).unwrap();
-    assert_eq!(load_store(&path).unwrap(), replacement);
-    fs::remove_file(path).unwrap();
-}
-
-#[test]
-fn missing_name_is_derived_from_the_base_url() {
-    let path = temp_config("derived-name");
-    fs::write(
-        &path,
-        "[{\"base_url\":\"https://api.example.com/v1\",\"api_key\":\"test-only-key\"}]",
-    )
-    .unwrap();
-    let providers = load_store(&path).unwrap();
-    assert_eq!(providers[0].name, "example");
-    fs::remove_file(path).unwrap();
 }
 
 #[test]

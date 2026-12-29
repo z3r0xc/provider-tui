@@ -1,11 +1,12 @@
 use crossterm::event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use futures_util::{Stream, StreamExt};
 use provider_core::{
-    config::{Provider, save_store},
+    config::Provider,
     run::{ApiEvent, RunOptions, RunState},
+    storage::EncryptedDb,
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
-use std::{io, path::PathBuf, time::Duration};
+use std::{io, time::Duration};
 use tokio::{
     runtime::Handle,
     sync::mpsc,
@@ -81,13 +82,13 @@ pub struct App {
     pub confirm_delete: bool,
     pub scroll_offset: u16,
     pub options: RunOptions,
-    config_path: PathBuf,
+    db: EncryptedDb,
     selection: Vec<bool>,
     bridge: Option<JoinHandle<()>>,
 }
 
 impl App {
-    pub fn new(providers: Vec<Provider>, config_path: PathBuf, options: RunOptions) -> Self {
+    pub fn new(providers: Vec<Provider>, db: EncryptedDb, options: RunOptions) -> Self {
         let selection = vec![true; providers.len()];
         Self {
             providers,
@@ -99,7 +100,7 @@ impl App {
             confirm_delete: false,
             scroll_offset: 0,
             options,
-            config_path,
+            db,
             selection,
             bridge: None,
         }
@@ -551,7 +552,9 @@ impl App {
                 Ok(false)
             }
             Some(AppAction::SaveConfig) => {
-                save_store(&self.config_path, &self.providers).map_err(io::Error::other)?;
+                self.db
+                    .save_providers(&self.providers)
+                    .map_err(io::Error::other)?;
                 Ok(false)
             }
             Some(AppAction::None) => Ok(false),
@@ -565,16 +568,17 @@ mod tests {
     use super::*;
     use provider_core::{
         api::ModelMetrics,
-        config::load_store,
         run::{ResultEntry, RunStatus},
+        storage::KeyMode,
     };
     use futures_util::stream;
     use ratatui::backend::TestBackend;
+    use std::path::PathBuf;
 
     fn empty_app() -> App {
         App::new(
             Vec::new(),
-            PathBuf::from("unused.json"),
+            EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
             RunOptions::default(),
         )
     }
@@ -632,22 +636,32 @@ mod tests {
     #[test]
     fn terminal_save_persists_valid_providers_and_propagates_validation_errors() {
         let path = std::env::temp_dir().join(format!(
-            "provider-tui-{}-terminal-action.json",
+            "provider-tui-{}-terminal-action.db",
             std::process::id()
         ));
         let _ = std::fs::remove_file(&path);
+        let key = [7u8; 32];
         let provider = Provider {
             name: "local".into(),
             base_url: "http://127.0.0.1:8080/v1".into(),
             api_key: "test-only-key".into(),
         };
-        let mut app = App::new(vec![provider.clone()], path.clone(), RunOptions::default());
+        let mut app = App::new(
+            vec![provider.clone()],
+            EncryptedDb::with_key(&path, key, KeyMode::Keyfile),
+            RunOptions::default(),
+        );
         let (tx, _rx) = mpsc::unbounded_channel();
         assert!(
             !app.perform_terminal_action(Some(AppAction::SaveConfig), &tx)
                 .unwrap()
         );
-        assert_eq!(load_store(&path).unwrap(), vec![provider]);
+        assert_eq!(
+            EncryptedDb::with_key(&path, key, KeyMode::Keyfile)
+                .load_providers()
+                .unwrap(),
+            vec![provider]
+        );
         app.providers[0].api_key = "invalid key".into();
         assert!(
             app.perform_terminal_action(Some(AppAction::SaveConfig), &tx)

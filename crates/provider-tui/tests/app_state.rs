@@ -2,6 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use provider_core::{
     config::Provider,
     run::{ResultEntry, RunOptions, RunStatus},
+    storage::{EncryptedDb, KeyMode},
 };
 use provider_tui::app::{App, AppAction, Screen};
 use std::path::PathBuf;
@@ -28,7 +29,7 @@ fn app_with_providers(count: usize) -> App {
         .collect();
     App::new(
         providers,
-        PathBuf::from("test-config.json"),
+        EncryptedDb::with_key(&PathBuf::from("unused.db"), [0u8; 32], KeyMode::Keyfile),
         RunOptions::default(),
     )
 }

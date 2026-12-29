@@ -1,8 +1,8 @@
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use std::{
-    fmt, fs, io,
-    path::{Path, PathBuf},
+    fmt, io,
+    path::PathBuf,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,48 +126,3 @@ pub fn expand_home(path: PathBuf) -> PathBuf {
     }
 }
 
-pub fn read_providers(path: &Path) -> Result<Vec<Provider>, ConfigError> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error.into()),
-    };
-    let mut providers: Vec<Provider> = serde_json::from_str(&text)?;
-    for provider in &mut providers {
-        if provider.name.trim().is_empty() {
-            provider.name = provider_name(&provider.base_url);
-        }
-    }
-    Ok(providers)
-}
-
-pub fn load_store(path: &Path) -> Result<Vec<Provider>, ConfigError> {
-    let providers = read_providers(path)?;
-    for provider in &providers {
-        provider.validate()?;
-    }
-    Ok(providers)
-}
-
-pub fn write_providers(path: &Path, providers: &[Provider]) -> Result<(), ConfigError> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let temporary = path.with_extension("json.tmp");
-    let body = serde_json::to_string_pretty(providers)? + "\n";
-    fs::write(&temporary, body)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&temporary, fs::Permissions::from_mode(0o600))?;
-    }
-    fs::rename(temporary, path)?;
-    Ok(())
-}
-
-pub fn save_store(path: &Path, providers: &[Provider]) -> Result<(), ConfigError> {
-    for provider in providers {
-        provider.validate()?;
-    }
-    write_providers(path, providers)
-}

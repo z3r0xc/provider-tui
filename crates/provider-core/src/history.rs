@@ -1,21 +1,14 @@
 use crate::{
-    config::{ConfigError, expand_home},
+    config::ConfigError,
     run::{ResultEntry, RunOptions, RunStatus},
     settings::SavedOptions,
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::{self, OpenOptions},
-    io::Write,
+    fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
-
-pub fn default_history_path() -> PathBuf {
-    std::env::var_os("PROVIDER_TUI_HISTORY")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| expand_home(PathBuf::from("~/.provider_tui_history.jsonl")))
-}
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -98,44 +91,6 @@ impl HistoryRecord {
             results,
         }
     }
-}
-
-pub fn append_record(path: &Path, record: &HistoryRecord) -> Result<(), ConfigError> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let line = serde_json::to_string(record)? + "\n";
-    let mut file = OpenOptions::new().create(true).append(true).open(path)?;
-    file.write_all(line.as_bytes())?;
-    Ok(())
-}
-
-pub fn load_history(path: &Path) -> Result<Vec<HistoryRecord>, ConfigError> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error.into()),
-    };
-    Ok(text
-        .lines()
-        .filter_map(|line| serde_json::from_str::<HistoryRecord>(line).ok())
-        .collect())
-}
-
-pub fn remove_record(path: &Path, id: &str) -> Result<bool, ConfigError> {
-    let mut records = load_history(path)?;
-    let before = records.len();
-    records.retain(|record| record.id != id);
-    if records.len() == before {
-        return Ok(false);
-    }
-    let mut body = String::new();
-    for record in &records {
-        body.push_str(&serde_json::to_string(record)?);
-        body.push('\n');
-    }
-    write_atomic(path, &body)?;
-    Ok(true)
 }
 
 pub fn export_json(path: &Path, record: &HistoryRecord) -> Result<(), ConfigError> {

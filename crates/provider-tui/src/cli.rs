@@ -1,7 +1,8 @@
 use crate::app::App;
 use provider_core::{
-    config::{ConfigError, Provider, expand_home, load_store, provider_name},
+    config::{ConfigError, Provider, expand_home, provider_name},
     run::RunOptions,
+    storage::{EncryptedDb, default_db_path},
 };
 use clap::{ArgAction, Parser};
 use std::{
@@ -14,7 +15,7 @@ use std::{
 #[derive(Clone, Debug, Parser)]
 #[command(name = "provider-tui", version, about)]
 pub struct Cli {
-    /// Provider JSON store.
+    /// Encrypted provider database.
     #[arg(
         long,
         visible_alias = "providers-file",
@@ -79,7 +80,7 @@ impl Cli {
         self.config
             .clone()
             .map(expand_home)
-            .unwrap_or_else(default_config_path)
+            .unwrap_or_else(default_db_path)
     }
 }
 
@@ -126,7 +127,7 @@ fn load_configured_store(cli: &Cli) -> Result<Vec<Provider>, ConfigError> {
     if cli.config.is_none() && has_explicit_providers(cli) {
         return Ok(Vec::new());
     }
-    load_store(&cli.config_path())
+    EncryptedDb::open(&cli.config_path())?.load_providers()
 }
 
 fn has_explicit_providers(cli: &Cli) -> bool {
@@ -158,21 +159,15 @@ fn direct_provider(cli: &Cli) -> Result<Option<Provider>, ConfigError> {
 pub fn into_app(cli: Cli) -> Result<App, ConfigError> {
     let options = cli.options();
     let providers = resolve_providers(&cli)?;
-    Ok(App::new(providers, cli.config_path(), options))
+    let db = EncryptedDb::open(&cli.config_path())?;
+    Ok(App::new(providers, db, options))
 }
 
 fn config_help() -> String {
     format!(
-        "Provider JSON store [default: {}]",
-        default_config_path().display()
+        "Encrypted provider database [default: {}]",
+        default_db_path().display()
     )
-}
-
-fn default_config_path() -> PathBuf {
-    let path = env::var_os("PROVIDER_TUI_CONFIG")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("~/.provider_tui.json"));
-    expand_home(path)
 }
 
 fn parse_positive<T>(value: &str) -> Result<T, String>
