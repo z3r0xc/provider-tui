@@ -238,23 +238,23 @@ Item {
                 }
             }
 
-            // ── Хранилище ключей ────────────────────────────────────────────
+            // ── Хранилище ───────────────────────────────────────────────────
             GlassCard {
                 Layout.fillWidth: true
-                implicitHeight: keyringCol.implicitHeight + 32
+                implicitHeight: storageCol.implicitHeight + 32
 
                 ColumnLayout {
-                    id: keyringCol
+                    id: storageCol
                     anchors.fill: parent
                     anchors.margins: 16
-                    spacing: 9
+                    spacing: 10
 
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10
 
                         Text {
-                            text: "Хранилище ключей"
+                            text: "Хранилище"
                             color: theme.cream
                             font.family: theme.fontUi
                             font.pixelSize: 15
@@ -263,11 +263,18 @@ Item {
                         }
 
                         PixelRect {
-                            readonly property color modeColor: backend.keyringMode ? theme.success : theme.warning
+                            id: keyModeBadge
+                            readonly property bool inKeyring: backend.keyringMode === "keyring"
+                            readonly property bool inKeyfile: backend.keyringMode === "keyfile"
+                            readonly property color modeColor: inKeyring
+                                ? theme.success
+                                : inKeyfile ? theme.warning : theme.error
 
                             Layout.preferredWidth: keyModeRow.implicitWidth + 20
                             Layout.preferredHeight: 22
-                            fillColor: backend.keyringMode ? theme.successBg : theme.warningBg
+                            fillColor: inKeyring
+                                ? theme.successBg
+                                : inKeyfile ? theme.warningBg : theme.errorBg
                             strokeColor: theme.alpha(modeColor, 0.45)
                             strokeWidth: 1
                             cut: 4
@@ -282,11 +289,13 @@ Item {
                                 Rectangle {
                                     Layout.preferredWidth: 6
                                     Layout.preferredHeight: 6
-                                    color: backend.keyringMode ? theme.success : theme.warning
+                                    color: keyModeBadge.modeColor
                                 }
                                 Text {
-                                    text: backend.keyringMode ? "Keyring" : "JSON (plaintext)"
-                                    color: backend.keyringMode ? theme.success : theme.warning
+                                    text: keyModeBadge.inKeyring
+                                        ? "Хранилище ОС"
+                                        : keyModeBadge.inKeyfile ? "Файл ключа" : "Недоступно"
+                                    color: keyModeBadge.modeColor
                                     font.family: theme.fontBody
                                     font.pixelSize: 10
                                     font.weight: Font.DemiBold
@@ -296,9 +305,11 @@ Item {
                     }
 
                     Text {
-                        text: backend.keyringMode
-                            ? "Ключи хранятся в системном хранилище ОС. В JSON-файле провайдеров ключи не сохраняются."
-                            : "Ключи хранятся в JSON-файле провайдеров. Перенесите их в системное хранилище ОС."
+                        text: backend.keyringMode === "keyring"
+                            ? "Провайдеры, API-ключи, настройки и история хранятся в одном зашифрованном файле SQLite. Ключ шифрования — в системном хранилище ОС."
+                            : backend.keyringMode === "keyfile"
+                                ? "Провайдеры, API-ключи, настройки и история хранятся в одном зашифрованном файле SQLite. Ключ шифрования лежит в файле рядом с БД: ключ рядом с БД не защищает от доступа к диску — перенесите его в хранилище ОС."
+                                : "Не удалось получить доступ к ключу шифрования базы данных."
                         color: theme.muted
                         font.family: theme.fontBody
                         font.pixelSize: 12
@@ -306,165 +317,107 @@ Item {
                         Layout.fillWidth: true
                     }
 
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Text {
+                            text: "База данных (зашифрованный SQLite)"
+                            color: theme.muted
+                            font.family: theme.fontBody
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.6
+                        }
+                        PixelRect {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: dbEdit.contentHeight + 16
+                            fillColor: theme.surfaceHi
+                            strokeColor: theme.borderSoft
+                            strokeWidth: 1
+                            cut: 6
+                            step: 3
+
+                            TextEdit {
+                                id: dbEdit
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                text: backend.dbPath
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.WrapAnywhere
+                                color: theme.textSoft
+                                selectionColor: theme.roseDim
+                                selectedTextColor: theme.text
+                                font.family: theme.fontMono
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: backend.keyringMode === "keyfile" && backend.keyLocation.length > 0
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Text {
+                            text: "Файл ключа шифрования"
+                            color: theme.muted
+                            font.family: theme.fontBody
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.6
+                        }
+                        PixelRect {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: keyEdit.contentHeight + 16
+                            fillColor: theme.surfaceHi
+                            strokeColor: theme.borderSoft
+                            strokeWidth: 1
+                            cut: 6
+                            step: 3
+
+                            TextEdit {
+                                id: keyEdit
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                text: backend.keyLocation
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.WrapAnywhere
+                                color: theme.textSoft
+                                selectionColor: theme.roseDim
+                                selectedTextColor: theme.text
+                                font.family: theme.fontMono
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
+
                     RowLayout {
+                        visible: backend.keyringMode === "keyfile"
                         Layout.fillWidth: true
                         spacing: 10
 
                         AppButton {
-                            text: "Перенести ключи в хранилище ОС"
+                            text: "Перенести ключ в хранилище ОС"
                             iconSource: "key-round"
                             variant: "secondary"
-                            onClicked: backend.migrateKeys()
+                            enabled: backend.keyringMode === "keyfile"
+                            onClicked: backend.promoteKeysToKeyring()
                         }
 
                         Text {
-                            text: "После переноса ключи удаляются из JSON-файла."
+                            text: "Тот же ключ сохраняется в хранилище ОС, файл db.key удаляется."
                             color: theme.dim
                             font.family: theme.fontBody
                             font.pixelSize: 11
                             elide: Text.ElideRight
                             Layout.fillWidth: true
-                        }
-                    }
-                }
-            }
-
-            // ── Пути к файлам ───────────────────────────────────────────────
-            GlassCard {
-                Layout.fillWidth: true
-                implicitHeight: pathsCol.implicitHeight + 32
-
-                ColumnLayout {
-                    id: pathsCol
-                    anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 10
-
-                    Text {
-                        text: "Пути к файлам"
-                        color: theme.cream
-                        font.family: theme.fontUi
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-
-                        Text {
-                            text: "Провайдеры (configPath)"
-                            color: theme.muted
-                            font.family: theme.fontBody
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 0.6
-                        }
-                        PixelRect {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: configEdit.contentHeight + 16
-                            fillColor: theme.surfaceHi
-                            strokeColor: theme.borderSoft
-                            strokeWidth: 1
-                            cut: 6
-                            step: 3
-
-                            TextEdit {
-                                id: configEdit
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: 8
-                                text: backend.configPath
-                                readOnly: true
-                                selectByMouse: true
-                                wrapMode: TextEdit.WrapAnywhere
-                                color: theme.textSoft
-                                selectionColor: theme.roseDim
-                                selectedTextColor: theme.text
-                                font.family: theme.fontMono
-                                font.pixelSize: 11
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-
-                        Text {
-                            text: "Настройки (settingsPath)"
-                            color: theme.muted
-                            font.family: theme.fontBody
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 0.6
-                        }
-                        PixelRect {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: settingsEdit.contentHeight + 16
-                            fillColor: theme.surfaceHi
-                            strokeColor: theme.borderSoft
-                            strokeWidth: 1
-                            cut: 6
-                            step: 3
-
-                            TextEdit {
-                                id: settingsEdit
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: 8
-                                text: backend.settingsPath
-                                readOnly: true
-                                selectByMouse: true
-                                wrapMode: TextEdit.WrapAnywhere
-                                color: theme.textSoft
-                                selectionColor: theme.roseDim
-                                selectedTextColor: theme.text
-                                font.family: theme.fontMono
-                                font.pixelSize: 11
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-
-                        Text {
-                            text: "История (historyPath)"
-                            color: theme.muted
-                            font.family: theme.fontBody
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 0.6
-                        }
-                        PixelRect {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: historyEdit.contentHeight + 16
-                            fillColor: theme.surfaceHi
-                            strokeColor: theme.borderSoft
-                            strokeWidth: 1
-                            cut: 6
-                            step: 3
-
-                            TextEdit {
-                                id: historyEdit
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: 8
-                                text: backend.historyPath
-                                readOnly: true
-                                selectByMouse: true
-                                wrapMode: TextEdit.WrapAnywhere
-                                color: theme.textSoft
-                                selectionColor: theme.roseDim
-                                selectedTextColor: theme.text
-                                font.family: theme.fontMono
-                                font.pixelSize: 11
-                            }
                         }
                     }
 

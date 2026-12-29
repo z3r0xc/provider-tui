@@ -176,9 +176,10 @@ Rectangle {
         HoverHandler { id: footHover }
         ToolTip.visible: footHover.hovered
         ToolTip.delay: 350
-        ToolTip.text: backend.keyringMode
-            ? "Хранилище ОС: " + backend.configPath
-            : "JSON-файл: " + backend.configPath
+        ToolTip.text: (backend.keyringMode === "keyring"
+            ? "Хранилище ОС: "
+            : backend.keyringMode === "keyfile" ? "Файл ключа: " : "Ключ недоступен: ")
+            + backend.dbPath
 
         PixelRect {
             anchors.fill: parent
@@ -199,12 +200,18 @@ Rectangle {
                 Layout.preferredWidth: 7
                 Layout.preferredHeight: 7
                 Layout.alignment: Qt.AlignVCenter
-                color: backend.keyringMode ? theme.success : theme.warning
+                color: backend.keyringMode === "keyring"
+                    ? theme.success
+                    : backend.keyringMode === "keyfile" ? theme.warning : theme.error
             }
 
             Text {
                 Layout.fillWidth: true
-                text: backend.keyringMode ? "Хранилище ОС · подключено" : "Файл · ключи в JSON"
+                text: backend.keyringMode === "keyring"
+                    ? "Хранилище ОС · подключено"
+                    : backend.keyringMode === "keyfile"
+                        ? "Файл ключа · рядом с БД"
+                        : "Ключ шифрования недоступен"
                 color: theme.muted
                 font.family: theme.fontBody
                 font.pixelSize: 10

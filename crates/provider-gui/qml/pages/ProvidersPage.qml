@@ -223,7 +223,9 @@ Item {
 
                     readonly property bool showKey: width >= 470
                     readonly property bool showPill: width >= 390
-                    readonly property color storageColor: backend.keyringMode ? theme.success : theme.warning
+                    readonly property color storageColor: backend.keyringMode === "keyring"
+                        ? theme.success
+                        : backend.keyringMode === "keyfile" ? theme.warning : theme.error
 
                     width: ListView.view.width
                     height: 76
@@ -343,7 +345,9 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.preferredWidth: pillLabel.implicitWidth + 16
                                 Layout.preferredHeight: 22
-                                fillColor: backend.keyringMode ? theme.successBg : theme.warningBg
+                                fillColor: backend.keyringMode === "keyring"
+                                    ? theme.successBg
+                                    : backend.keyringMode === "keyfile" ? theme.warningBg : theme.errorBg
                                 strokeColor: theme.alpha(card.storageColor, 0.45)
                                 strokeWidth: 1
                                 cut: 4
@@ -352,7 +356,9 @@ Item {
                                 Text {
                                     id: pillLabel
                                     anchors.centerIn: parent
-                                    text: backend.keyringMode ? "Keyring" : "Plaintext"
+                                    text: backend.keyringMode === "keyring"
+                                        ? "Хранилище ОС"
+                                        : backend.keyringMode === "keyfile" ? "Файл ключа" : "Нет ключа"
                                     color: card.storageColor
                                     font.family: theme.fontBody
                                     font.pixelSize: 10

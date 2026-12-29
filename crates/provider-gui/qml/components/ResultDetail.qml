@@ -73,14 +73,27 @@ GlassCard {
                 Layout.fillWidth: true
                 spacing: 1
 
-                Text {
-                    text: root.r.model || "—"
-                    color: theme.cream
-                    font.family: theme.fontUi
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
+                RowLayout {
                     Layout.fillWidth: true
+                    spacing: 7
+
+                    AppIcon {
+                        source: root.r.modelBrand && root.r.modelBrand !== "server"
+                            ? "brand-" + root.r.modelBrand
+                            : "cpu"
+                        size: 18
+                        color: theme.cream
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                    Text {
+                        text: root.r.model || "—"
+                        color: theme.cream
+                        font.family: theme.fontUi
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
                 }
                 RowLayout {
                     spacing: 5

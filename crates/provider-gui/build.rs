@@ -46,12 +46,44 @@ fn icon_resources() -> QResources {
     QResources::new().resource(resource)
 }
 
+fn embed_windows_resources() {
+    let version = std::env::var("CARGO_PKG_VERSION").expect("package version");
+    let parts: Vec<&str> = version.split('.').collect();
+    let file_version = format!(
+        "{}, {}, {}, 0",
+        parts.first().copied().unwrap_or("0"),
+        parts.get(1).copied().unwrap_or("0"),
+        parts.get(2).copied().unwrap_or("0"),
+    );
+    let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR");
+    fs::write(
+        Path::new(&out_dir).join("version.h"),
+        format!("#define VER_FILEVERSION {file_version}\n#define VER_VERSION_STRING \"{version}\"\n"),
+    )
+    .expect("write version.h");
+
+    println!("cargo::rerun-if-changed=app.rc");
+    println!("cargo::rerun-if-changed=assets/icon.ico");
+    println!("cargo::rerun-if-env-changed=CARGO_PKG_VERSION");
+    embed_resource::compile(
+        "app.rc",
+        embed_resource::ParamsIncludeDirs([out_dir.as_str()]),
+    )
+    .manifest_optional()
+    .unwrap();
+}
+
 fn main() {
     println!("cargo::rerun-if-changed=qml");
     println!("cargo::rerun-if-changed=assets/icons");
     println!("cargo::rerun-if-changed=assets/icon.svg");
     println!("cargo::rerun-if-changed=assets/icon.ico");
     println!("cargo::rerun-if-changed=src/window_icon.cpp");
+    println!("cargo::rerun-if-changed=src/logging.cpp");
+
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        embed_windows_resources();
+    }
 
     let mut qml_files = Vec::new();
     collect_qml(Path::new("qml"), &mut qml_files);
@@ -67,5 +99,6 @@ fn main() {
     .qrc_resources(icon_resources())
     .files(["src/bridge.rs"])
     .cpp_file("src/window_icon.cpp")
+    .cpp_file("src/logging.cpp")
     .build();
 }

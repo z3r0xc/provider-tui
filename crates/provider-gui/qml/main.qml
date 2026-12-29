@@ -16,7 +16,12 @@ ApplicationWindow {
     visible: true
     title: "Проверка провайдеров"
     color: theme.bg
-    flags: Qt.Window | Qt.FramelessWindowHint
+    // Обычное окно (WS_OVERLAPPEDWINDOW) с оконными стилями: системная рамка/заголовок
+    // скрываются нативно в src/window_icon.cpp (WM_NCCALCSIZE), поэтому кастомный title bar
+    // сохраняется, а Windows/DWM применяют штатные анимации minimize/maximize/restore и Snap.
+    flags: Qt.Window | Qt.WindowTitleHint
+        | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint
+        | Qt.WindowSystemMenuHint | Qt.WindowCloseButtonHint
 
     palette.window: theme.bg
     palette.windowText: theme.text
@@ -56,7 +61,10 @@ ApplicationWindow {
     }
 
     function toggleMaximize() {
-        root.visibility = root.visibility === Window.Maximized ? Window.Windowed : Window.Maximized
+        if (root.visibility === Window.Maximized || root.visibility === Window.Minimized)
+            root.showNormal()
+        else
+            root.showMaximized()
     }
 
     Theme { id: theme }
@@ -171,6 +179,7 @@ ApplicationWindow {
 
                 // Развернуть / восстановить
                 Item {
+                    id: maxButton
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 44
 
@@ -179,13 +188,38 @@ ApplicationWindow {
                         color: maxHover.hovered ? theme.surfaceHi : "transparent"
                         Behavior on color { ColorAnimation { duration: theme.durFast } }
                     }
+                    readonly property color glyphColor: maxHover.hovered ? theme.cream : theme.textSoft
+
+                    // Обычное состояние: один квадрат
                     Rectangle {
+                        visible: root.visibility !== Window.Maximized
                         anchors.centerIn: parent
                         width: 10
                         height: 10
                         color: "transparent"
                         border.width: 1
-                        border.color: maxHover.hovered ? theme.cream : theme.textSoft
+                        border.color: maxButton.glyphColor
+                    }
+                    // Развёрнуто: значок «восстановить» из двух квадратов
+                    Rectangle {
+                        visible: root.visibility === Window.Maximized
+                        x: 21
+                        y: 15
+                        width: 9
+                        height: 9
+                        color: "transparent"
+                        border.width: 1
+                        border.color: maxButton.glyphColor
+                    }
+                    Rectangle {
+                        visible: root.visibility === Window.Maximized
+                        x: 15
+                        y: 19
+                        width: 9
+                        height: 9
+                        color: maxHover.hovered ? theme.surfaceHi : "transparent"
+                        border.width: 1
+                        border.color: maxButton.glyphColor
                     }
                     HoverHandler { id: maxHover }
                     TapHandler { onTapped: root.toggleMaximize() }

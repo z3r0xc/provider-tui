@@ -68,6 +68,7 @@ pub fn result_row(entry: &ResultEntry) -> Value {
     json!({
         "provider": entry.provider.as_str(),
         "model": entry.model.as_str(),
+        "modelBrand": crate::bridge::brand_for_model(entry.model.as_str()),
         "status": status_name(entry.status),
         "statusText": status_text(entry.status),
         "ttftMs": duration_ms(metrics.ttft),
@@ -122,6 +123,7 @@ pub fn history_row(entry: &HistoryEntry) -> Value {
     json!({
         "provider": entry.provider.as_str(),
         "model": entry.model.as_str(),
+        "modelBrand": crate::bridge::brand_for_model(entry.model.as_str()),
         "status": entry.status.as_str(),
         "statusText": stored_status_text(&entry.status),
         "ttftMs": stored_ms(metrics.ttft_ms),
@@ -377,6 +379,39 @@ mod tests {
         assert_eq!(row["ttftMs"], -1.0);
         assert_eq!(row["statusText"], "Ошибка");
         assert_eq!(row["error"], "сбой");
+    }
+
+    #[test]
+    fn rows_expose_model_brand() {
+        for (model, brand) in [
+            ("gpt-4.1", "openai"),
+            ("glm-5.3", "zhipu"),
+            ("deepseek-v4", "deepseek"),
+            ("claude-opus-4", "anthropic"),
+            ("qwen-max", "qwen"),
+            ("model-a", "server"),
+        ] {
+            let mut entry = done_entry();
+            entry.model = model.into();
+            assert_eq!(result_row(&entry)["modelBrand"], brand, "result {model}");
+            let history = HistoryEntry {
+                provider: "alpha".into(),
+                model: model.into(),
+                status: "done".into(),
+                metrics: HistoryMetrics {
+                    ttft_ms: None,
+                    generation_ms: None,
+                    total_ms: None,
+                    tokens: 0,
+                    reasoning: 0,
+                    prompt_tokens: 0,
+                    chunks: 0,
+                    stream: false,
+                },
+                error: None,
+            };
+            assert_eq!(history_row(&history)["modelBrand"], brand, "history {model}");
+        }
     }
 
     #[test]

@@ -68,14 +68,27 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             spacing: 0
 
-            Text {
-                text: root.r.model || "—"
-                color: root.isError ? theme.error : theme.text
-                font.family: theme.fontBody
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
+            RowLayout {
                 Layout.fillWidth: true
+                spacing: 6
+
+                AppIcon {
+                    source: root.r.modelBrand && root.r.modelBrand !== "server"
+                        ? "brand-" + root.r.modelBrand
+                        : "cpu"
+                    size: 16
+                    color: root.selected ? theme.cream : root.isError ? theme.error : theme.textSoft
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                Text {
+                    text: root.r.model || "—"
+                    color: root.isError ? theme.error : theme.text
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
             }
             Text {
                 visible: root.errorText.length > 0

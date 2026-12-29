@@ -133,7 +133,7 @@ Item {
         Text {
             text: dialog.editMode
                 ? "Оставьте поле API-ключа пустым, чтобы сохранить текущий ключ."
-                : "Ключ будет сохранён в выбранном хранилище (JSON или keyring)."
+                : "Ключ будет сохранён в зашифрованной базе данных ~/.providertui/providertui.db."
             color: theme.muted
             font.family: theme.fontBody
             font.pixelSize: 11

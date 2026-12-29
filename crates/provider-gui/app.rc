@@ -1,0 +1,32 @@
+#include "version.h"
+
+1 ICON "assets/icon.ico"
+
+1 VERSIONINFO
+ FILEVERSION VER_FILEVERSION
+ PRODUCTVERSION VER_FILEVERSION
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "z3r0xc"
+            VALUE "FileDescription", "Provider TUI"
+            VALUE "FileVersion", VER_VERSION_STRING
+            VALUE "InternalName", "provider-gui"
+            VALUE "LegalCopyright", "MIT"
+            VALUE "OriginalFilename", "provider-gui.exe"
+            VALUE "ProductName", "Provider TUI"
+            VALUE "ProductVersion", VER_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

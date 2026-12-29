@@ -30,10 +30,9 @@ pub mod qobject {
         #[qproperty(f64, elapsed_ms, cxx_name = "elapsedMs")]
         #[qproperty(QString, status_message, cxx_name = "statusMessage")]
         #[qproperty(QString, error_message, cxx_name = "errorMessage")]
-        #[qproperty(bool, keyring_mode, cxx_name = "keyringMode")]
-        #[qproperty(QString, config_path, cxx_name = "configPath")]
-        #[qproperty(QString, settings_path, cxx_name = "settingsPath")]
-        #[qproperty(QString, history_path, cxx_name = "historyPath")]
+        #[qproperty(QString, keyring_mode, cxx_name = "keyringMode")]
+        #[qproperty(QString, db_path, cxx_name = "dbPath")]
+        #[qproperty(QString, key_location, cxx_name = "keyLocation")]
         type Backend = super::BackendRust;
 
         #[qinvokable]
@@ -107,8 +106,8 @@ pub mod qobject {
         fn export_history_csv(self: Pin<&mut Self>, id: &QString, file_url: &QUrl) -> bool;
 
         #[qinvokable]
-        #[cxx_name = "migrateKeys"]
-        fn migrate_keys(self: Pin<&mut Self>) -> i32;
+        #[cxx_name = "promoteKeysToKeyring"]
+        fn promote_keys_to_keyring(self: Pin<&mut Self>) -> bool;
     }
 
     impl cxx_qt::Threading for Backend {}
@@ -122,17 +121,11 @@ use cxx_qt_lib::QUrl;
 use cxx_qt_lib::QVariant;
 use cxx_qt_lib::{QList, QMap, QMapPair_QString_QVariant};
 use provider_core::{
-    config::{Provider, expand_home, read_providers},
-    history::{
-        HistoryRecord, append_record, default_history_path, export_csv, export_json, load_history,
-        now_ms, remove_record,
-    },
+    config::{ConfigError, Provider},
+    history::{HistoryRecord, export_csv, export_json, now_ms},
     run::{ApiEvent, RunOptions, RunState, RunStatus},
-    secrets::ProviderStore,
-    settings::{
-        SavedOptions, default_settings_path, load_settings,
-        save_settings as save_settings_file,
-    },
+    settings::SavedOptions,
+    storage::{EncryptedDb, KeyMode, default_db_path, keyfile_path},
 };
 use serde_json::Value;
 use std::{
@@ -200,22 +193,71 @@ pub fn brand_for_url(base_url: &str) -> &'static str {
     }
 }
 
-fn default_config_path() -> PathBuf {
-    let path = std::env::var_os("PROVIDER_TUI_CONFIG")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("~/.provider_tui.json"));
-    expand_home(path)
+/// Icon stem (see `assets/icons/`) for the company that releases the model, if recognisable.
+pub fn brand_for_model(model: &str) -> &'static str {
+    let lowered = model.trim().to_ascii_lowercase();
+    let tokens: Vec<&str> = lowered
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .collect();
+    if tokens.is_empty() {
+        return "server";
+    }
+    let exact = |needles: &[&str]| tokens.iter().any(|token| needles.contains(token));
+    let prefix = |needles: &[&str]| {
+        tokens
+            .iter()
+            .any(|token| needles.iter().any(|needle| token.starts_with(needle)))
+    };
+
+    if prefix(&["huggingface"]) || exact(&["hf"]) || lowered.starts_with("hf-") {
+        "huggingface"
+    } else if prefix(&["gpt", "chatgpt", "davinci", "codex", "sora"])
+        || prefix(&["o1", "o3", "o4"])
+        || lowered.starts_with("text-embedding")
+    {
+        "openai"
+    } else if prefix(&["claude"]) {
+        "anthropic"
+    } else if prefix(&["gemini"]) {
+        "googlegemini"
+    } else if prefix(&["gemma", "imagen", "veo", "palm"]) {
+        "google"
+    } else if prefix(&["deepseek"]) {
+        "deepseek"
+    } else if prefix(&["glm", "chatglm", "cogview", "cogvideo"]) {
+        "zhipu"
+    } else if prefix(&["qwen", "qwq", "qvq"]) {
+        "qwen"
+    } else if prefix(&["kimi", "moonshot"]) {
+        "kimi"
+    } else if prefix(&["minimax", "abab", "hailuo"]) {
+        "minimax"
+    } else if prefix(&["mistral", "magistral", "codestral", "pixtral", "devstral", "voxtral"]) {
+        "mistralai"
+    } else if prefix(&["llama"]) || exact(&["meta"]) {
+        "meta"
+    } else if prefix(&["grok"]) {
+        "xai"
+    } else if prefix(&["ernie"]) {
+        "baidu"
+    } else if prefix(&["hunyuan"]) {
+        "tencent"
+    } else if prefix(&["doubao"]) || exact(&["seed"]) {
+        "bytedance"
+    } else if prefix(&["sonar"]) {
+        "perplexity"
+    } else {
+        "server"
+    }
 }
 
 fn usize_index(index: i32, len: usize) -> Option<usize> {
     usize::try_from(index).ok().filter(|index| *index < len)
 }
 
-/// True when no API key is stored in the plaintext config file, i.e. keys live in the OS keyring.
-fn keyring_active(path: &std::path::Path) -> bool {
-    read_providers(path)
-        .map(|providers| providers.iter().all(|provider| provider.api_key.is_empty()))
-        .unwrap_or(false)
+fn open_db(path: &std::path::Path) -> Result<EncryptedDb, ConfigError> {
+    EncryptedDb::open(path)
 }
 
 fn json_to_qvariant(value: &Value) -> QVariant {
@@ -285,19 +327,16 @@ pub struct BackendRust {
     elapsed_ms: f64,
     status_message: QString,
     error_message: QString,
-    keyring_mode: bool,
-    config_path: QString,
-    settings_path: QString,
-    history_path: QString,
+    keyring_mode: QString,
+    db_path: QString,
+    key_location: QString,
 
     run: RunState,
     providers_data: Vec<Provider>,
     selected: Vec<bool>,
-    store: ProviderStore,
     options: SavedOptions,
     history_records: Vec<HistoryRecord>,
-    settings_path_buf: PathBuf,
-    history_path_buf: PathBuf,
+    db_path_buf: PathBuf,
     run_started_ms: u64,
     run_options: Option<RunOptions>,
     run_active: Arc<AtomicBool>,
@@ -305,12 +344,9 @@ pub struct BackendRust {
 
 impl Default for BackendRust {
     fn default() -> Self {
-        let config_path_buf = default_config_path();
-        let settings_path_buf = default_settings_path();
-        let history_path_buf = default_history_path();
+        let db_path_buf = default_db_path();
         let options = SavedOptions::default();
         let settings = to_variant_map(&convert::settings_value(&options));
-        let store = ProviderStore::keyring(config_path_buf.clone());
         Self {
             providers: VariantList::default(),
             results: VariantList::default(),
@@ -326,18 +362,15 @@ impl Default for BackendRust {
             elapsed_ms: 0.0,
             status_message: QString::from("Готово"),
             error_message: QString::from(""),
-            keyring_mode: true,
-            config_path: QString::from(config_path_buf.to_string_lossy().as_ref()),
-            settings_path: QString::from(settings_path_buf.to_string_lossy().as_ref()),
-            history_path: QString::from(history_path_buf.to_string_lossy().as_ref()),
+            keyring_mode: QString::from("unavailable"),
+            db_path: QString::from(db_path_buf.to_string_lossy().as_ref()),
+            key_location: QString::from(""),
             run: RunState::new(),
             providers_data: Vec::new(),
             selected: Vec::new(),
-            store,
             options,
             history_records: Vec::new(),
-            settings_path_buf,
-            history_path_buf,
+            db_path_buf,
             run_started_ms: 0,
             run_options: None,
             run_active: Arc::new(AtomicBool::new(false)),
@@ -417,13 +450,21 @@ impl qobject::Backend {
         }
     }
 
-    fn refresh_keyring_mode(mut self: Pin<&mut Self>) {
-        let active = {
+    fn refresh_storage_status(mut self: Pin<&mut Self>, db: &EncryptedDb) {
+        let mode = db.key_mode();
+        let location = {
             let this = self.as_ref();
             let rust = this.rust();
-            keyring_active(rust.store.path())
+            if mode == KeyMode::Keyfile {
+                keyfile_path(&rust.db_path_buf)
+                    .to_string_lossy()
+                    .into_owned()
+            } else {
+                String::new()
+            }
         };
-        self.as_mut().set_keyring_mode(active);
+        self.as_mut().set_keyring_mode(QString::from(mode.as_str()));
+        self.as_mut().set_key_location(QString::from(location.as_str()));
     }
 
     fn finish_run(mut self: Pin<&mut Self>) {
@@ -451,7 +492,9 @@ impl qobject::Backend {
                     options,
                     &rust.run.results,
                 );
-                if let Err(error) = append_record(&rust.history_path_buf, &record) {
+                let saved = open_db(&rust.db_path_buf)
+                    .and_then(|db| db.append_history(&record));
+                if let Err(error) = saved {
                     history_error = Some(error.to_string());
                 }
                 rust.history_records.push(record);
@@ -481,26 +524,20 @@ impl qobject::Backend {
     }
 
     pub fn reload(mut self: Pin<&mut Self>) -> bool {
-        let providers = match self.as_ref().rust().store.load() {
+        let db = match open_db(self.as_ref().rust().db_path_buf.as_path()) {
+            Ok(db) => db,
+            Err(error) => return self.as_mut().fail(error.to_string()),
+        };
+        let providers = match db.load_providers() {
             Ok(providers) => providers,
             Err(error) => return self.as_mut().fail(error.to_string()),
         };
-        let settings_result = {
-            let this = self.as_ref();
-            let rust = this.rust();
-            load_settings(&rust.settings_path_buf)
-        };
-        let settings = match settings_result {
+        let settings = match db.load_settings() {
             Ok(Some(settings)) => settings,
             Ok(None) => SavedOptions::default(),
             Err(error) => return self.as_mut().fail(error.to_string()),
         };
-        let history_result = {
-            let this = self.as_ref();
-            let rust = this.rust();
-            load_history(&rust.history_path_buf)
-        };
-        let mut history = match history_result {
+        let mut history = match db.load_history() {
             Ok(history) => history,
             Err(error) => return self.as_mut().fail(error.to_string()),
         };
@@ -520,7 +557,7 @@ impl qobject::Backend {
         self.as_mut().set_settings(to_variant_map(&settings_value));
         self.as_mut().set_history(to_variant_list(&history_value));
         self.as_mut().set_providers_view();
-        self.as_mut().refresh_keyring_mode();
+        self.as_mut().refresh_storage_status(&db);
         self.as_mut().set_error_message(QString::from(""));
         true
     }
@@ -552,16 +589,20 @@ impl qobject::Backend {
         }
         let mut next = self.as_ref().rust().providers_data.clone();
         next.push(provider.clone());
-        let saved = self.as_ref().rust().store.save(&next);
+        let saved = open_db(self.as_ref().rust().db_path_buf.as_path())
+            .and_then(|db| {
+                db.save_providers(&next)?;
+                Ok(db)
+            });
         match saved {
-            Ok(()) => {
+            Ok(db) => {
                 {
                     let mut rust = self.as_mut().rust_mut();
                     rust.providers_data.push(provider);
                     rust.selected.push(true);
                 }
                 self.as_mut().set_providers_view();
-                self.as_mut().refresh_keyring_mode();
+                self.as_mut().refresh_storage_status(&db);
                 self.as_mut().succeed("Провайдер добавлен")
             }
             Err(error) => self.as_mut().fail(error.to_string()),
@@ -606,12 +647,16 @@ impl qobject::Backend {
         }
         let mut next = self.as_ref().rust().providers_data.clone();
         next[index] = provider.clone();
-        let saved = self.as_ref().rust().store.save(&next);
+        let saved = open_db(self.as_ref().rust().db_path_buf.as_path())
+            .and_then(|db| {
+                db.save_providers(&next)?;
+                Ok(db)
+            });
         match saved {
-            Ok(()) => {
+            Ok(db) => {
                 self.as_mut().rust_mut().providers_data[index] = provider;
                 self.as_mut().set_providers_view();
-                self.as_mut().refresh_keyring_mode();
+                self.as_mut().refresh_storage_status(&db);
                 self.as_mut().succeed("Провайдер обновлён")
             }
             Err(error) => self.as_mut().fail(error.to_string()),
@@ -632,9 +677,13 @@ impl qobject::Backend {
                 .map(|(_, provider)| provider.clone())
                 .collect()
         };
-        let saved = self.as_ref().rust().store.save(&next);
+        let saved = open_db(self.as_ref().rust().db_path_buf.as_path())
+            .and_then(|db| {
+                db.save_providers(&next)?;
+                Ok(db)
+            });
         match saved {
-            Ok(()) => {
+            Ok(db) => {
                 {
                     let mut rust = self.as_mut().rust_mut();
                     rust.providers_data.remove(index);
@@ -643,7 +692,7 @@ impl qobject::Backend {
                     }
                 }
                 self.as_mut().set_providers_view();
-                self.as_mut().refresh_keyring_mode();
+                self.as_mut().refresh_storage_status(&db);
                 self.as_mut().succeed("Провайдер удалён")
             }
             Err(error) => self.as_mut().fail(error.to_string()),
@@ -689,11 +738,8 @@ impl qobject::Backend {
         if let Err(error) = saved.to_options() {
             return self.as_mut().fail(error.to_string());
         }
-        let result = {
-            let this = self.as_ref();
-            let rust = this.rust();
-            save_settings_file(&rust.settings_path_buf, &saved)
-        };
+        let result = open_db(self.as_ref().rust().db_path_buf.as_path())
+            .and_then(|db| db.save_settings(&saved));
         match result {
             Ok(()) => {
                 self.as_mut().rust_mut().options = saved.clone();
@@ -828,11 +874,8 @@ impl qobject::Backend {
     }
 
     pub fn refresh_history(mut self: Pin<&mut Self>) -> bool {
-        let result = {
-            let this = self.as_ref();
-            let rust = this.rust();
-            load_history(&rust.history_path_buf)
-        };
+        let result = open_db(self.as_ref().rust().db_path_buf.as_path())
+            .and_then(|db| db.load_history());
         match result {
             Ok(mut records) => {
                 convert::sort_history_desc(&mut records);
@@ -848,8 +891,9 @@ impl qobject::Backend {
 
     pub fn delete_history(mut self: Pin<&mut Self>, id: &QString) -> bool {
         let id_string = id.to_string();
-        let path = self.as_ref().rust().history_path_buf.clone();
-        match remove_record(&path, &id_string) {
+        let result = open_db(self.as_ref().rust().db_path_buf.as_path())
+            .and_then(|db| db.remove_history(&id_string));
+        match result {
             Ok(true) => {
                 let value = {
                     let mut rust = self.as_mut().rust_mut();
@@ -905,87 +949,29 @@ impl qobject::Backend {
         }
     }
 
-    pub fn migrate_keys(mut self: Pin<&mut Self>) -> i32 {
-        let migrated = match self.as_ref().rust().store.migrate() {
-            Ok(count) => count,
-            Err(error) => {
-                self.as_mut().fail(error.to_string());
-                return 0;
-            }
+    pub fn promote_keys_to_keyring(mut self: Pin<&mut Self>) -> bool {
+        let db = match open_db(self.as_ref().rust().db_path_buf.as_path()) {
+            Ok(db) => db,
+            Err(error) => return self.as_mut().fail(error.to_string()),
         };
-        match self.as_ref().rust().store.load() {
-            Ok(providers) => {
-                {
-                    let mut rust = self.as_mut().rust_mut();
-                    rust.selected = vec![true; providers.len()];
-                    rust.providers_data = providers;
-                }
-                self.as_mut().set_providers_view();
-                self.as_mut().refresh_keyring_mode();
-                self.as_mut().set_error_message(QString::from(""));
-                self.as_mut().set_status_message(QString::from(format!(
-                    "Ключи перенесены в хранилище ОС: {migrated}"
-                )));
-                migrated as i32
+        match db.promote_key_to_keyring() {
+            Ok(switched) => {
+                self.as_mut().refresh_storage_status(&db);
+                let message = if switched {
+                    "Ключ перенесён в хранилище ОС"
+                } else {
+                    "Ключ уже находится в хранилище ОС"
+                };
+                self.as_mut().succeed(message)
             }
-            Err(error) => {
-                self.as_mut().fail(error.to_string());
-                0
-            }
+            Err(error) => self.as_mut().fail(error.to_string()),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{brand_for_url, keyring_active};
-    use provider_core::config::{Provider, write_providers};
-    use std::path::PathBuf;
-
-    fn temp_path(tag: &str) -> PathBuf {
-        let mut path = std::env::temp_dir();
-        path.push(format!("provider-gui-test-{tag}-{}.json", std::process::id()));
-        let _ = std::fs::remove_file(&path);
-        path
-    }
-
-    fn provider(api_key: &str) -> Provider {
-        Provider {
-            name: "test".into(),
-            base_url: "https://example.com/v1".into(),
-            api_key: api_key.into(),
-        }
-    }
-
-    #[test]
-    fn missing_config_counts_as_keyring() {
-        let path = temp_path("missing");
-        assert!(keyring_active(&path));
-    }
-
-    #[test]
-    fn plaintext_key_means_keyring_inactive() {
-        let path = temp_path("plain");
-        write_providers(&path, &[provider("secret-key")]).unwrap();
-        assert!(!keyring_active(&path));
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn cleared_keys_mean_keyring_active() {
-        let path = temp_path("keyring");
-        write_providers(&path, &[provider("")]).unwrap();
-        assert!(keyring_active(&path));
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn corrupt_config_is_not_reported_as_keyring() {
-        let path = temp_path("corrupt");
-        std::fs::write(&path, "not json").unwrap();
-        assert!(!keyring_active(&path));
-        let _ = std::fs::remove_file(&path);
-    }
+    use super::{brand_for_model, brand_for_url};
 
     #[test]
     fn brand_matches_known_hosts() {
@@ -1054,5 +1040,39 @@ mod tests {
             "server"
         );
         assert_eq!(brand_for_url(""), "server");
+    }
+
+    #[test]
+    fn brand_for_model_matches_release_companies() {
+        assert_eq!(brand_for_model("gpt-4.1"), "openai");
+        assert_eq!(brand_for_model("GPT-5 mini"), "openai");
+        assert_eq!(brand_for_model("o1-preview"), "openai");
+        assert_eq!(brand_for_model("text-embedding-3-small"), "openai");
+        assert_eq!(brand_for_model("claude-sonnet-4-5"), "anthropic");
+        assert_eq!(brand_for_model("gemini-2.5-pro"), "googlegemini");
+        assert_eq!(brand_for_model("gemma-3-27b"), "google");
+        assert_eq!(brand_for_model("deepseek-v4"), "deepseek");
+        assert_eq!(brand_for_model("glm-5.3"), "zhipu");
+        assert_eq!(brand_for_model("qwen3-max"), "qwen");
+        assert_eq!(brand_for_model("moonshot-v1-8k"), "kimi");
+        assert_eq!(brand_for_model("minimax-m2"), "minimax");
+        assert_eq!(brand_for_model("mistral-large-latest"), "mistralai");
+        assert_eq!(brand_for_model("meta-llama/Llama-3.1-70B"), "meta");
+        assert_eq!(brand_for_model("grok-4"), "xai");
+        assert_eq!(brand_for_model("ernie-4.5"), "baidu");
+        assert_eq!(brand_for_model("hunyuan-turbos"), "tencent");
+        assert_eq!(brand_for_model("doubao-seed-1.6"), "bytedance");
+        assert_eq!(brand_for_model("sonar-pro"), "perplexity");
+        assert_eq!(brand_for_model("hf-meta-llama/Llama-3"), "huggingface");
+    }
+
+    #[test]
+    fn brand_for_model_avoids_substring_false_positives() {
+        assert_eq!(brand_for_model("foo-o1-bar"), "openai");
+        assert_eq!(brand_for_model("logo1"), "server");
+        assert_eq!(brand_for_model("microphone"), "server");
+        assert_eq!(brand_for_model("seedream-3"), "server");
+        assert_eq!(brand_for_model("custom-model"), "server");
+        assert_eq!(brand_for_model(""), "server");
     }
 }
