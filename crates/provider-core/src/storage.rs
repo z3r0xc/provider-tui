@@ -143,11 +143,12 @@ impl EncryptedDb {
     pub fn open(path: &Path) -> Result<Self, ConfigError> {
         // shortcut: test/QA escape hatch to simulate an unavailable OS keyring without touching
         // the real credential store; remove if a dedicated test keyring backend becomes available.
-        let secrets: Arc<dyn SecretStore> = if env::var_os("PROVIDER_TUI_KEYFILE_ONLY").is_some() {
-            Arc::new(UnavailableSecrets)
-        } else {
-            Arc::new(KeyringStore)
-        };
+        let secrets: Arc<dyn SecretStore> =
+            if env::var("PROVIDER_TUI_KEYFILE_ONLY").is_ok_and(|value| value == "1") {
+                Arc::new(UnavailableSecrets)
+            } else {
+                Arc::new(KeyringStore)
+            };
         Self::open_with_secrets(path, secrets)
     }
 
@@ -297,7 +298,9 @@ impl EncryptedDb {
         self.secrets
             .set(DB_KEY_ACCOUNT, &encode_key(&self.key))
             .map_err(|error| ConfigError::Invalid(format!("хранилище ключей недоступно: {error}")))?;
-        let _ = remove_if_exists(&keyfile_path(&self.path));
+        remove_if_exists(&keyfile_path(&self.path)).map_err(|error| {
+            ConfigError::Invalid(format!("не удалось удалить файл ключа: {error}"))
+        })?;
         self.key_mode
             .store(KeyMode::Keyring as u8, Ordering::Relaxed);
         Ok(true)

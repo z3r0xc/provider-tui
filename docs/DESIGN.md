@@ -1,6 +1,6 @@
 # Design system provider-gui (по референсам)
 
-Референсы: `ref-dashboard.png` (дашборд «Проверка»), `ref-providers.png` (провайдеры + форма добавления), `icon.svg` / `../crates/provider-gui/assets/icon.svg` (иконка: 3 серверных блока, шина-провод, галочка; цвета `#000000`, `#F1E9E1`, `#C58B9B`).
+Референсы: `design/ref-dashboard.png` (дашборд «Проверка»), `design/ref-providers.png` (провайдеры + форма добавления), `design/icon.svg` / `../crates/provider-gui/assets/icon.svg` (иконка: 3 серверных блока, шина-провод, галочка; цвета `#000000`, `#F1E9E1`, `#C58B9B`).
 
 ## Палитра (пиксельно выверена по референсам)
 
@@ -41,7 +41,7 @@
 ## Каркас окна (1584×993 референс)
 
 - Сайдбар ~266px (16.5%): чёрный, правая hairline-линия `borderSoft`. Сверху иконка (svg-марка `icon.svg` на чёрной ступенчатой плитке) + название «Provider TUI» + подзаголовок muted. Ниже вертикальное меню: `Провайдеры`, `Проверка`, `История`, `Настройки` — иконка 18px + название + подпись 11px muted. Активный пункт: фон `surfaceRose`, слева вертикальная полоса `rose` 3–4px, иконка/текст cream. Внизу сайдбара — статусный блок в рамке (иконка + «Хранилище ОС» / режим хранения).
-- Заголовок окна: кастомный title bar (drag region), название + иконка; кнопки сворачивания/закрытия минималистичные cream/muted. Окно без системной рамки.
+- Заголовок окна: кастомный title bar (drag region), название + иконка; кнопки сворачивания/закрытия минималистичные cream/muted. Окно с нативной Windows-рамкой (невидимой: `WM_NCCALCSIZE`), поэтому работают штатные анимации сворачивания/разворачивания/восстановления и Aero Snap; квадратные углы на Win11, тёмная тема рамки.
 - Контент: отступы 24–28px. В шапке экрана: крупный заголовок cream (Bahnschrift Bold ~36px), под ним muted-подпись; справа — ghost-кнопка (прозрачная, рамка `border`) и primary-кнопка (фон `cream`, текст `onCream`, stepped-углы).
 
 ## Экран «Проверка» (ref-dashboard)
@@ -58,7 +58,7 @@
 
 ## Экран «Провайдеры» (ref-providers)
 
-- Слева список карточек провайдеров (ширина ~66%): stepped-карточка `surface`/рамка `border`, внутри: чекбокс (кастомный stepped, активный — `rose` или cream галочка), квадратная иконка бренда (24px в плитке 40px `surfaceHi`), имя cream, URL muted, чип маскированного ключа (mono, `surfaceHi`, рамка `borderSoft`), статус-пилюля («Keyring» success / «Plaintext» warning), справа кнопки-иконки «Изменить» (pencil) и «Удалить» (trash, error).
+- Слева список карточек провайдеров (ширина ~66%): stepped-карточка `surface`/рамка `border`, внутри: чекбокс (кастомный stepped, активный — `rose` или cream галочка), квадратная иконка бренда (24px в плитке 40px `surfaceHi`), имя cream, URL muted, чип маскированного ключа (mono, `surfaceHi`, рамка `borderSoft`), статус-пилюля («Хранилище ОС» success / «Файл ключа» warning), справа кнопки-иконки «Изменить» (pencil) и «Удалить» (trash, error).
 - Справа док-панель формы (ширина ~34% / 380–420px, `surface`, left border `border`): заголовок «Добавить провайдера"/"Изменить провайдера», поля (лейбл uppercase muted над полем): Имя, Base URL, API-ключ (с eye-переключателем); поля — stepped `surfaceHi`, рамка `borderSoft`, фокус — `rose`. Внизу primary cream-кнопка на всю ширину («Добавить» / «Сохранить») + ghost «Отмена». Ошибка — текст `error` + рамка `errorBg`. При пустом выборе/без формы справа — пустое состояние или подсказка.
 - Верх: заголовок «Провайдеры», подпись, справа ghost «Выбрать все»/«Снять выбор» и cream «+ Добавить».
 
@@ -70,12 +70,12 @@
 ## Экран «Настройки»
 
 - Форма в stepped-карточке: prompt (textarea, 4 строки), фильтры моделей, max tokens, concurrency, timeout (s) — поля как в форме провайдера; кнопка «Сохранить» cream.
-- Блок «Хранилище»: статус keyring/plaintext (пилюля), пути (config/settings/history) моно в полях с возможностью выделения (read-only), кнопка «Перенести ключи в хранилище ОС».
+- Блок «Хранилище»: статус ключа — «Хранилище ОС» / «Файл ключа» / «Недоступно» (пилюля), путь к зашифрованной БД (`~/.providertui/providertui.db`) и путь к `db.key` при режиме «файл ключа» (моно, read-only), кнопка «Перенести ключ в хранилище ОС» (видна только в режиме «файл ключа»).
 
 ## Иконки
 
 - UI: Lucide (ISC), `crates/provider-gui/assets/icons/*.svg` (stroke `currentColor`), рендер через компонент `AppIcon.qml` (Image + `MultiEffect { colorization: 1; colorizationColor: color }`), размеры 14/16/18/20/24, stroke-width по умолчанию 2 (визуально ок при 16–20px).
-- Бренды провайдеров: `brand-*.svg` (simple-icons CC0 / lobehub MIT), fill `currentColor`: `openai`, `anthropic`, `google`, `googlegemini`, `meta`, `mistralai`, `groq`, `ollama`, `huggingface`, `deepseek`, `xai`, `qwen`, `kimi`, `zhipu`, `openrouter`. Выбор бренда — по host `base_url` в Rust (`brand_for_url`) и поле `brand` у провайдера в QML; неизвестный — `server` (Lucide).
+- Бренды: `brand-*.svg` (simple-icons CC0 / lobehub MIT), fill `currentColor`: `openai`, `anthropic`, `google`, `googlegemini`, `meta`, `mistralai`, `groq`, `ollama`, `huggingface`, `deepseek`, `xai`, `qwen`, `kimi`, `zhipu`, `openrouter`, `minimax`, `baidu`, `tencent`, `bytedance`, `perplexity`. Выбор бренда провайдера — по host `base_url` в Rust (`brand_for_url`); бренд модели в результатах и деталях — по имени модели (`brand_for_model`); неизвестный — `server` (Lucide).
 - Иконка приложения: `assets/icon.svg` / `assets/icon.ico` — ресурсы qrc + `QGuiApplication::setWindowIcon` / `QIcon(":/...")`; в сайдбаре — тот же svg как марка.
 
 ## Анимации (плавные, 120–260 мс, easing OutCubic / InOutCubic)
@@ -94,7 +94,7 @@
 
 ## Визуальные детали по референсам (глазами)
 
-**Тёмный дашборд (ref-dashboard.png, 1584×993):**
+**Тёмный дашборд (design/ref-dashboard.png, 1584×993):**
 - Шапка окна: 44px, фон `#000000`, слева `>_` (как промпт терминала) + вертикальный разделитель `|` + «Provider TUI» (cream, Bahnschrift, ~20px semibold), отделён тонкой линией `borderSoft`; справа минимальные значки `—` `□` `✕` (cream/muted).
 - Сайдбар ~190px (граница на x≈192): пункты меню с иконкой слева и подписью справа (иконка 18px muted, текст cream 14px). Активный пункт: фон `#3C2430` (rose-tint), слева полоса `rose` 4px, иконка/текст cream, форма прямоугольная (без больших скруглений). Внизу сайдбара: зелёная точка + «Хранилище ОС · подключено» (muted 11px).
 - Контент: заголовок «Проверка» — крупный cream (Bahnschrift ~34px semibold), под ним muted 12px подпись «27 моделей · 4 провайдера». Справа в шапке: ghost-кнопка с stepped-рамкой «Сохранить» и cream-кнопка «▶ Запустить».
@@ -105,7 +105,7 @@
 - Панель деталей справа (~420px): имя модели cream semibold ~16px, ниже ОГРОМНОЕ значение «112.4 tok/s» cream (Bahnschrift ~44px bold), сетка метрик 2 колонки: подписи rose (`TTFT`, `Generation`, `Total`, `Tokens`, `Reasoning`) 12px, значения cream справа (tabular); внизу описательный текст muted (например, «Лучший результат. Стабильная выдача.»).
 - Нижняя карточка «TPS by model»: заголовок cream semibold 16px, столбцы: максимум/первый — rose, остальные — cream с лёгким вертикальным градиентом, значения над столбцами cream 11px, ось Y muted слева (0,20,...,120), подписи моделей muted 11px снизу; переключатель «TPS / TTFT» сегментами.
 
-**Провайдеры (ref-providers.png, 1585×992):**
+**Провайдеры (design/ref-providers.png, 1585×992):**
 - Тот же каркас. Слева список карточек провайдеров (split: список ~66%, форма ~34%): карточка — иконка бренда в плитке, имя cream semibold, URL muted 12px, маскированный ключ в stepped-чипе (mono), статус-пилюля хранения, справа иконки «карандаш» / «корзина».
 - Правая панель «Добавить провайдера» (dock): заголовок cream semibold, поля с подписями сверху (Имя, Base URL, API-ключ), stepped-рамки, фокус — rose; внизу крупная cream-кнопка на всю ширину панели и ghost «Отмена».
 

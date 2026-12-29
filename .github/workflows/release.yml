@@ -40,7 +40,7 @@ jobs:
           $manifest = Get-Content -Raw Cargo.toml
           $version = [regex]::Match($manifest, '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"').Groups[1].Value
           $changelog = Get-Content -Raw CHANGELOG.md
-          $pattern = '(?ms)^## \[' + [regex]::Escape($version) + '\][^\r\n]*\r?\n(.*?)(?=^## |\z)'
+          $pattern = '(?ms)^## (?:\[)?' + [regex]::Escape($version) + '(?:\])?[^\r\n]*\r?\n(.*?)(?=^## |\z)'
           $notes = [regex]::Match($changelog, $pattern).Groups[1].Value.Trim()
           if (-not $notes) { $notes = "Provider TUI $version" }
           $notes | Out-File -Encoding utf8 release-notes.md

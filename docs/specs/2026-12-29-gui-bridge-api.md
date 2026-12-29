@@ -3,8 +3,8 @@
 Дата: 2026-12-29
 Статус: контракт (CXX-Qt 0.10, Qt 6.10, модуль `ProviderTui` 1.0)
 
-Справочник по CXX-Qt/QML: `docs/superpowers/research/qml-cxxqt-notes.md`.
-Общий контекст: `docs/superpowers/specs/2026-12-29-workspace-core-gui.md`.
+Справочник по CXX-Qt/QML: `docs/research/qml-cxxqt-notes.md`.
+Общий контекст: `docs/specs/2026-12-29-workspace-core-gui.md`.
 
 ## Владение файлами
 

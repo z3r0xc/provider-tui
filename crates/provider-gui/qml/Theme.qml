@@ -1,6 +1,6 @@
 import QtQuick
 
-// Дизайн-токены по docs/design/DESIGN.md. Старые имена сохранены для совместимости.
+// Дизайн-токены по docs/DESIGN.md. Старые имена сохранены для совместимости.
 QtObject {
     // Palette
     readonly property color bg: "#000000"
