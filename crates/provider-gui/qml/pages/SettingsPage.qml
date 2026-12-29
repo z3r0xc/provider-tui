@@ -38,7 +38,7 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: contentLayout.implicitHeight + 44
+        contentHeight: contentLayout.implicitHeight + 36
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
@@ -47,7 +47,6 @@ Item {
             policy: ScrollBar.AsNeeded
             contentItem: Rectangle {
                 implicitWidth: 6
-                radius: 3
                 color: theme.borderStrong
                 visible: settingsScroll.size < 1.0
             }
@@ -55,43 +54,48 @@ Item {
 
         ColumnLayout {
             id: contentLayout
-            x: 22
-            y: 22
-            width: flick.width - 44
-            spacing: 14
+            x: 24
+            y: 18
+            width: flick.width - 48
+            spacing: 12
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: 1
 
                 Text {
                     text: "Настройки"
-                    color: theme.text
-                    font.pixelSize: 24
+                    color: theme.cream
+                    font.family: theme.fontUi
+                    font.pixelSize: 32
                     font.weight: Font.Bold
                 }
                 Text {
                     text: "Значения по умолчанию для запуска и параметры хранения"
-                    color: theme.textMuted
-                    font.pixelSize: 13
+                    color: theme.muted
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
             }
 
-            // Launch defaults
+            // ── Параметры запуска ───────────────────────────────────────────
             GlassCard {
                 Layout.fillWidth: true
-                implicitHeight: defaultsCol.implicitHeight + 34
+                implicitHeight: defaultsCol.implicitHeight + 32
 
                 ColumnLayout {
                     id: defaultsCol
                     anchors.fill: parent
-                    anchors.margins: 9
-                    spacing: 8
+                    anchors.margins: 16
+                    spacing: 10
 
                     Text {
                         text: "Параметры запуска по умолчанию"
-                        color: theme.text
-                        font.pixelSize: 14
+                        color: theme.cream
+                        font.family: theme.fontUi
+                        font.pixelSize: 15
                         font.weight: Font.DemiBold
                     }
 
@@ -103,11 +107,18 @@ Item {
                             Layout.fillWidth: true
                             spacing: 4
 
-                            Text { text: "Промпт"; color: theme.textMuted; font.pixelSize: 11 }
+                            Text {
+                                text: "Промпт"
+                                color: theme.muted
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.6
+                            }
                             StyledTextArea {
                                 id: promptField
                                 Layout.fillWidth: true
-                                implicitHeight: 62
+                                implicitHeight: 84
                                 placeholderText: "Текст запроса к моделям"
                             }
                         }
@@ -118,15 +129,18 @@ Item {
 
                             Text {
                                 text: "Фильтры моделей (через запятую или с новой строки)"
-                                color: theme.textMuted
-                                font.pixelSize: 11
+                                color: theme.muted
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.6
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
                             StyledTextArea {
                                 id: filtersField
                                 Layout.fillWidth: true
-                                implicitHeight: 62
+                                implicitHeight: 84
                                 placeholderText: "например: gpt-4o, claude, llama"
                             }
                         }
@@ -134,11 +148,18 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 12
 
                         ColumnLayout {
                             spacing: 4
-                            Text { text: "Макс. токенов"; color: theme.textMuted; font.pixelSize: 11 }
+                            Text {
+                                text: "Макс. токенов"
+                                color: theme.muted
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.6
+                            }
                             StyledTextField {
                                 id: maxTokensField
                                 Layout.preferredWidth: 120
@@ -149,7 +170,14 @@ Item {
 
                         ColumnLayout {
                             spacing: 4
-                            Text { text: "Параллельно"; color: theme.textMuted; font.pixelSize: 11 }
+                            Text {
+                                text: "Параллельно"
+                                color: theme.muted
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.6
+                            }
                             StyledTextField {
                                 id: concurrencyField
                                 Layout.preferredWidth: 110
@@ -160,7 +188,14 @@ Item {
 
                         ColumnLayout {
                             spacing: 4
-                            Text { text: "Таймаут, с"; color: theme.textMuted; font.pixelSize: 11 }
+                            Text {
+                                text: "Таймаут, с"
+                                color: theme.muted
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.6
+                            }
                             StyledTextField {
                                 id: timeoutField
                                 Layout.preferredWidth: 110
@@ -172,27 +207,30 @@ Item {
 
                         AppButton {
                             text: "Сохранить"
+                            iconSource: "save"
                             variant: "primary"
                             Layout.alignment: Qt.AlignBottom
                             onClicked: page.saveForm()
                         }
                     }
 
-                    Rectangle {
+                    PixelRect {
                         visible: page.errorText.length > 0
                         Layout.fillWidth: true
-                        implicitHeight: saveError.implicitHeight + 14
-                        radius: theme.radiusSm
-                        color: Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.1)
-                        border.width: 1
-                        border.color: Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.4)
+                        Layout.preferredHeight: saveError.implicitHeight + 16
+                        fillColor: theme.errorBg
+                        strokeColor: theme.error
+                        strokeWidth: 1
+                        cut: 6
+                        step: 3
 
                         Text {
                             id: saveError
                             anchors.fill: parent
-                            anchors.margins: 7
+                            anchors.margins: 8
                             text: page.errorText
                             color: theme.error
+                            font.family: theme.fontBody
                             font.pixelSize: 12
                             wrapMode: Text.WordWrap
                         }
@@ -200,16 +238,16 @@ Item {
                 }
             }
 
-            // Keyring
+            // ── Хранилище ключей ────────────────────────────────────────────
             GlassCard {
                 Layout.fillWidth: true
-                implicitHeight: keyringCol.implicitHeight + 34
+                implicitHeight: keyringCol.implicitHeight + 32
 
                 ColumnLayout {
                     id: keyringCol
                     anchors.fill: parent
-                    anchors.margins: 9
-                    spacing: 8
+                    anchors.margins: 16
+                    spacing: 9
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -217,36 +255,40 @@ Item {
 
                         Text {
                             text: "Хранилище ключей"
-                            color: theme.text
-                            font.pixelSize: 14
+                            color: theme.cream
+                            font.family: theme.fontUi
+                            font.pixelSize: 15
                             font.weight: Font.DemiBold
                             Layout.fillWidth: true
                         }
 
-                        Rectangle {
+                        PixelRect {
                             readonly property color modeColor: backend.keyringMode ? theme.success : theme.warning
 
-                            implicitWidth: keyModeRow.implicitWidth + 20
-                            implicitHeight: 26
-                            radius: 13
-                            color: Qt.rgba(modeColor.r, modeColor.g, modeColor.b, 0.12)
-                            border.width: 1
-                            border.color: Qt.rgba(modeColor.r, modeColor.g, modeColor.b, 0.4)
+                            Layout.preferredWidth: keyModeRow.implicitWidth + 20
+                            Layout.preferredHeight: 22
+                            fillColor: backend.keyringMode ? theme.successBg : theme.warningBg
+                            strokeColor: theme.alpha(modeColor, 0.45)
+                            strokeWidth: 1
+                            cut: 4
+                            step: 2
+                            Behavior on fillColor { ColorAnimation { duration: theme.durFast } }
 
                             RowLayout {
                                 id: keyModeRow
                                 anchors.centerIn: parent
                                 spacing: 6
+
                                 Rectangle {
-                                    Layout.preferredWidth: 7
-                                    Layout.preferredHeight: 7
-                                    radius: 3.5
+                                    Layout.preferredWidth: 6
+                                    Layout.preferredHeight: 6
                                     color: backend.keyringMode ? theme.success : theme.warning
                                 }
                                 Text {
                                     text: backend.keyringMode ? "Keyring" : "JSON (plaintext)"
                                     color: backend.keyringMode ? theme.success : theme.warning
-                                    font.pixelSize: 12
+                                    font.family: theme.fontBody
+                                    font.pixelSize: 10
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -257,7 +299,8 @@ Item {
                         text: backend.keyringMode
                             ? "Ключи хранятся в системном хранилище ОС. В JSON-файле провайдеров ключи не сохраняются."
                             : "Ключи хранятся в JSON-файле провайдеров. Перенесите их в системное хранилище ОС."
-                        color: theme.textMuted
+                        color: theme.muted
+                        font.family: theme.fontBody
                         font.pixelSize: 12
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
@@ -269,13 +312,15 @@ Item {
 
                         AppButton {
                             text: "Перенести ключи в хранилище ОС"
+                            iconSource: "key-round"
                             variant: "secondary"
                             onClicked: backend.migrateKeys()
                         }
 
                         Text {
                             text: "После переноса ключи удаляются из JSON-файла."
-                            color: theme.textDim
+                            color: theme.dim
+                            font.family: theme.fontBody
                             font.pixelSize: 11
                             elide: Text.ElideRight
                             Layout.fillWidth: true
@@ -284,93 +329,154 @@ Item {
                 }
             }
 
-            // Paths
+            // ── Пути к файлам ───────────────────────────────────────────────
             GlassCard {
                 Layout.fillWidth: true
-                implicitHeight: pathsCol.implicitHeight + 34
+                implicitHeight: pathsCol.implicitHeight + 32
 
                 ColumnLayout {
                     id: pathsCol
                     anchors.fill: parent
-                    anchors.margins: 9
+                    anchors.margins: 16
                     spacing: 10
 
                     Text {
                         text: "Пути к файлам"
-                        color: theme.text
-                        font.pixelSize: 14
+                        color: theme.cream
+                        font.family: theme.fontUi
+                        font.pixelSize: 15
                         font.weight: Font.DemiBold
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text { text: "Провайдеры (configPath)"; color: theme.textDim; font.pixelSize: 11 }
-                        TextEdit {
-                            text: backend.configPath
-                            readOnly: true
-                            selectByMouse: true
-                            wrapMode: TextEdit.WrapAnywhere
-                            color: theme.textMuted
-                            selectionColor: theme.accent
-                            selectedTextColor: "#ffffff"
-                            font.family: "Consolas"
-                            font.pixelSize: 11
+
+                        Text {
+                            text: "Провайдеры (configPath)"
+                            color: theme.muted
+                            font.family: theme.fontBody
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.6
+                        }
+                        PixelRect {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: contentHeight
+                            Layout.preferredHeight: configEdit.contentHeight + 16
+                            fillColor: theme.surfaceHi
+                            strokeColor: theme.borderSoft
+                            strokeWidth: 1
+                            cut: 6
+                            step: 3
+
+                            TextEdit {
+                                id: configEdit
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                text: backend.configPath
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.WrapAnywhere
+                                color: theme.textSoft
+                                selectionColor: theme.roseDim
+                                selectedTextColor: theme.text
+                                font.family: theme.fontMono
+                                font.pixelSize: 11
+                            }
                         }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text { text: "Настройки (settingsPath)"; color: theme.textDim; font.pixelSize: 11 }
-                        TextEdit {
-                            text: backend.settingsPath
-                            readOnly: true
-                            selectByMouse: true
-                            wrapMode: TextEdit.WrapAnywhere
-                            color: theme.textMuted
-                            selectionColor: theme.accent
-                            selectedTextColor: "#ffffff"
-                            font.family: "Consolas"
-                            font.pixelSize: 11
+
+                        Text {
+                            text: "Настройки (settingsPath)"
+                            color: theme.muted
+                            font.family: theme.fontBody
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.6
+                        }
+                        PixelRect {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: contentHeight
+                            Layout.preferredHeight: settingsEdit.contentHeight + 16
+                            fillColor: theme.surfaceHi
+                            strokeColor: theme.borderSoft
+                            strokeWidth: 1
+                            cut: 6
+                            step: 3
+
+                            TextEdit {
+                                id: settingsEdit
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                text: backend.settingsPath
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.WrapAnywhere
+                                color: theme.textSoft
+                                selectionColor: theme.roseDim
+                                selectedTextColor: theme.text
+                                font.family: theme.fontMono
+                                font.pixelSize: 11
+                            }
                         }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text { text: "История (historyPath)"; color: theme.textDim; font.pixelSize: 11 }
-                        TextEdit {
-                            text: backend.historyPath
-                            readOnly: true
-                            selectByMouse: true
-                            wrapMode: TextEdit.WrapAnywhere
-                            color: theme.textMuted
-                            selectionColor: theme.accent
-                            selectedTextColor: "#ffffff"
-                            font.family: "Consolas"
-                            font.pixelSize: 11
+
+                        Text {
+                            text: "История (historyPath)"
+                            color: theme.muted
+                            font.family: theme.fontBody
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.6
+                        }
+                        PixelRect {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: contentHeight
+                            Layout.preferredHeight: historyEdit.contentHeight + 16
+                            fillColor: theme.surfaceHi
+                            strokeColor: theme.borderSoft
+                            strokeWidth: 1
+                            cut: 6
+                            step: 3
+
+                            TextEdit {
+                                id: historyEdit
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                text: backend.historyPath
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.WrapAnywhere
+                                color: theme.textSoft
+                                selectionColor: theme.roseDim
+                                selectedTextColor: theme.text
+                                font.family: theme.fontMono
+                                font.pixelSize: 11
+                            }
                         }
                     }
 
-                    Rectangle {
+                    PixelRect {
                         visible: page.latestMessage.length > 0
                         Layout.fillWidth: true
-                        implicitHeight: msgText.implicitHeight + 16
-                        radius: theme.radiusSm
-                        color: backend.errorMessage.length > 0
-                            ? Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.1)
-                            : Qt.rgba(theme.success.r, theme.success.g, theme.success.b, 0.1)
-                        border.width: 1
-                        border.color: backend.errorMessage.length > 0
-                            ? Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.4)
-                            : Qt.rgba(theme.success.r, theme.success.g, theme.success.b, 0.35)
+                        Layout.preferredHeight: msgText.implicitHeight + 16
+                        fillColor: backend.errorMessage.length > 0 ? theme.errorBg : theme.successBg
+                        strokeColor: theme.alpha(backend.errorMessage.length > 0 ? theme.error : theme.success, 0.6)
+                        strokeWidth: 1
+                        cut: 6
+                        step: 3
 
                         Text {
                             id: msgText
@@ -378,6 +484,7 @@ Item {
                             anchors.margins: 8
                             text: page.latestMessage
                             color: backend.errorMessage.length > 0 ? theme.error : theme.success
+                            font.family: theme.fontBody
                             font.pixelSize: 12
                             wrapMode: Text.WordWrap
                         }

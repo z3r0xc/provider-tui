@@ -1,43 +1,29 @@
 import QtQuick
-import QtQuick.Effects
 
+// Ступенчатая карточка (surface + hairline border). Контент кладётся во внутренний Item.
 Item {
     id: root
     property color cardColor: theme.surface
     property color borderColor: theme.border
-    property real radius: theme.radiusLg
-    property real shadowOpacity: 0.55
+    property real cut: 8
+    property real step: 4
     default property alias content: contentItem.data
 
-    // Inset so the drop shadow stays inside the item bounds.
-    readonly property int shadowPad: 8
+    Behavior on cardColor { ColorAnimation { duration: theme.durFast } }
+    Behavior on borderColor { ColorAnimation { duration: theme.durFast } }
 
-    Rectangle {
+    PixelRect {
         id: bg
         anchors.fill: parent
-        anchors.margins: root.shadowPad
-        radius: root.radius
-        color: root.cardColor
-        border.width: 1
-        border.color: root.borderColor
-        visible: false
-        Behavior on color { ColorAnimation { duration: theme.durFast } }
-        Behavior on border.color { ColorAnimation { duration: theme.durFast } }
-    }
-
-    MultiEffect {
-        source: bg
-        anchors.fill: bg
-        shadowEnabled: true
-        shadowColor: "#000000"
-        shadowBlur: 0.55
-        shadowVerticalOffset: 3
-        shadowOpacity: root.shadowOpacity
-        autoPaddingEnabled: false
+        fillColor: root.cardColor
+        strokeColor: root.borderColor
+        strokeWidth: 1
+        cut: root.cut
+        step: root.step
     }
 
     Item {
         id: contentItem
-        anchors.fill: bg
+        anchors.fill: parent
     }
 }

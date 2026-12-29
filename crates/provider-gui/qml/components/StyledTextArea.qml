@@ -16,31 +16,32 @@ ScrollView {
     ScrollBar.vertical.policy: area.contentHeight > area.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
     ScrollBar.vertical.contentItem: Rectangle {
         implicitWidth: 6
-        radius: 3
         color: theme.borderStrong
     }
 
     TextArea {
         id: area
         color: theme.text
-        placeholderTextColor: theme.textDim
-        selectionColor: theme.accent
-        selectedTextColor: "#ffffff"
+        placeholderTextColor: theme.dim
+        selectionColor: theme.roseDim
+        selectedTextColor: theme.text
+        font.family: theme.fontBody
         font.pixelSize: 13
         wrapMode: TextEdit.Wrap
         selectByMouse: true
-        leftPadding: 12
-        rightPadding: 12
-        topPadding: 10
-        bottomPadding: 10
+        leftPadding: 10
+        rightPadding: 10
+        topPadding: 8
+        bottomPadding: 8
 
-        background: Rectangle {
-            radius: theme.radiusSm + 2
-            color: root.invalid ? Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.08) : theme.surfaceAlt
-            border.width: 1
-            border.color: root.invalid ? theme.error : area.activeFocus ? theme.accent : theme.border
-            Behavior on border.color { ColorAnimation { duration: theme.durFast } }
-            Behavior on color { ColorAnimation { duration: theme.durFast } }
+        background: PixelRect {
+            anchors.fill: parent
+            fillColor: root.invalid ? theme.alpha(theme.error, 0.08) : theme.surfaceHi
+            strokeColor: root.invalid ? theme.error : area.activeFocus ? theme.rose : theme.borderSoft
+            strokeWidth: 1
+            cut: 6
+            step: 3
+            Behavior on strokeColor { ColorAnimation { duration: theme.durFast } }
         }
     }
 }

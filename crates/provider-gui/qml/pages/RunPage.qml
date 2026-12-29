@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../components"
 
@@ -19,6 +18,13 @@ Item {
 
     readonly property var tpsItems: buildChart("tps")
     readonly property var ttftItems: buildChart("ttft")
+
+    readonly property int modelCount: backend.totalCount > 0 ? backend.totalCount : results.length
+    readonly property int providerCount: summary.length > 0 ? summary.length : selectedProviderCount()
+    readonly property string subtitle: modelCount > 0
+        ? modelCount + " " + theme.plural(modelCount, "модель", "модели", "моделей")
+          + " · " + providerCount + " " + theme.plural(providerCount, "провайдер", "провайдера", "провайдеров")
+        : "Запуск выбранных провайдеров и сравнение моделей по TPS и TTFT"
 
     readonly property real maxTps: {
         var m = 1
@@ -40,6 +46,15 @@ Item {
         return null
     }
 
+    function selectedProviderCount() {
+        var arr = backend.providers || []
+        var n = 0
+        for (var i = 0; i < arr.length; i++)
+            if (arr[i].selected)
+                n++
+        return n
+    }
+
     function buildChart(kind) {
         var arr = results
         var out = []
@@ -53,11 +68,6 @@ Item {
 
     function rowKey(r) {
         return (r.provider || "") + "\u0000" + (r.model || "")
-    }
-
-    function showHeaderFor(index) {
-        var arr = results
-        return index === 0 || arr[index - 1].provider !== arr[index].provider
     }
 
     function clearError() {
@@ -106,13 +116,16 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
+        anchors.leftMargin: 24
+        anchors.rightMargin: 24
+        anchors.topMargin: 18
+        anchors.bottomMargin: 18
         spacing: 10
 
-        // Header
+        // ── Шапка ────────────────────────────────────────────────────────────
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -120,217 +133,257 @@ Item {
 
                 Text {
                     text: "Проверка"
-                    color: theme.text
-                    font.pixelSize: 24
+                    color: theme.cream
+                    font.family: theme.fontUi
+                    font.pixelSize: 32
                     font.weight: Font.Bold
                 }
                 Text {
-                    text: "Запуск выбранных провайдеров и сравнение моделей по TPS и TTFT"
-                    color: theme.textMuted
-                    font.pixelSize: 13
+                    text: page.subtitle
+                    color: theme.muted
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
             }
 
-            StatusPill {
-                visible: backend.running || backend.finished
-                status: backend.running ? "running" : (backend.errorCount > 0 ? "error" : "done")
-                label: backend.running ? "Идёт проверка" : "Проверка завершена"
+            AppButton {
+                text: "Сохранить"
+                iconSource: "save"
+                variant: "ghost"
+                onClicked: page.saveForm()
+            }
+            AppButton {
+                visible: !backend.running
+                text: "Запустить"
+                iconSource: "play"
+                variant: "primary"
+                onClicked: page.runCheck()
+            }
+            AppButton {
+                visible: backend.running
+                text: "Отменить"
+                iconSource: "square"
+                variant: "ghost"
+                onClicked: {
+                    page.clearError()
+                    backend.cancelRun()
+                }
             }
         }
 
-        // Launch settings
+        // ── Полоса настроек ─────────────────────────────────────────────────
         GlassCard {
             Layout.fillWidth: true
-            implicitHeight: formCol.implicitHeight + 34
+            Layout.preferredHeight: 68
 
-            ColumnLayout {
-                id: formCol
+            RowLayout {
                 anchors.fill: parent
-                anchors.margins: 9
-                spacing: 6
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                anchors.topMargin: 9
+                anchors.bottomMargin: 9
+                spacing: 12
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 12
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 200
-                        spacing: 4
-
-                        Text {
-                            text: "Промпт"
-                            color: theme.textMuted
-                            font.pixelSize: 11
-                        }
-                        StyledTextArea {
-                            id: promptField
-                            Layout.fillWidth: true
-                            implicitHeight: 52
-                            placeholderText: "Текст запроса к моделям"
-                            invalid: page.errorText.length > 0 && promptField.text.trim().length === 0
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 180
-                        spacing: 4
-
-                        Text {
-                            text: "Фильтры моделей (через запятую или с новой строки)"
-                            color: theme.textMuted
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                        StyledTextArea {
-                            id: filtersField
-                            Layout.fillWidth: true
-                            implicitHeight: 52
-                            placeholderText: "например: gpt-4o, claude, llama"
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    ColumnLayout {
-                        spacing: 4
-                        Text { text: "Макс. токенов"; color: theme.textMuted; font.pixelSize: 11 }
-                        StyledTextField {
-                            id: maxTokensField
-                            Layout.preferredWidth: 120
-                            placeholderText: "128"
-                            inputMethodHints: Qt.ImhDigitsOnly
-                        }
-                    }
-
-                    ColumnLayout {
-                        spacing: 4
-                        Text { text: "Параллельно"; color: theme.textMuted; font.pixelSize: 11 }
-                        StyledTextField {
-                            id: concurrencyField
-                            Layout.preferredWidth: 110
-                            placeholderText: "3"
-                            inputMethodHints: Qt.ImhDigitsOnly
-                        }
-                    }
-
-                    ColumnLayout {
-                        spacing: 4
-                        Text { text: "Таймаут, с"; color: theme.textMuted; font.pixelSize: 11 }
-                        StyledTextField {
-                            id: timeoutField
-                            Layout.preferredWidth: 110
-                            placeholderText: "120"
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    AppButton {
-                        text: "Сохранить"
-                        variant: "secondary"
-                        Layout.alignment: Qt.AlignBottom
-                        onClicked: page.saveForm()
-                    }
-
-                    AppButton {
-                        text: "Запустить"
-                        variant: "primary"
-                        enabled: !backend.running
-                        Layout.alignment: Qt.AlignBottom
-                        onClicked: page.runCheck()
-                    }
-
-                    AppButton {
-                        text: "Отменить"
-                        variant: "danger"
-                        enabled: backend.running
-                        Layout.alignment: Qt.AlignBottom
-                        onClicked: {
-                            page.clearError()
-                            backend.cancelRun()
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: page.errorText.length > 0
-                    Layout.fillWidth: true
-                    implicitHeight: formError.implicitHeight + 14
-                    radius: theme.radiusSm
-                    color: Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.1)
-                    border.width: 1
-                    border.color: Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.4)
+                    Layout.minimumWidth: 110
+                    Layout.preferredWidth: 240
+                    spacing: 4
 
                     Text {
-                        id: formError
-                        anchors.fill: parent
-                        anchors.margins: 7
-                        text: page.errorText
-                        color: theme.error
-                        font.pixelSize: 12
-                        wrapMode: Text.WordWrap
+                        text: "Промпт"
+                        color: theme.muted
+                        font.family: theme.fontBody
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.6
+                    }
+                    StyledTextField {
+                        id: promptField
+                        Layout.fillWidth: true
+                        placeholderText: "Текст запроса к моделям"
+                        invalid: page.errorText.length > 0 && promptField.text.trim().length === 0
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 100
+                    Layout.preferredWidth: 170
+                    spacing: 4
+
+                    Text {
+                        text: "Фильтры моделей"
+                        color: theme.muted
+                        font.family: theme.fontBody
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.6
+                    }
+                    StyledTextField {
+                        id: filtersField
+                        Layout.fillWidth: true
+                        placeholderText: "gpt-4o, claude, llama"
+                    }
+                }
+
+                ColumnLayout {
+                    spacing: 4
+                    Text {
+                        text: "Max tokens"
+                        color: theme.muted
+                        font.family: theme.fontBody
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.6
+                    }
+                    StyledTextField {
+                        id: maxTokensField
+                        Layout.preferredWidth: 76
+                        placeholderText: "128"
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        horizontalAlignment: TextInput.AlignLeft
+                    }
+                }
+
+                ColumnLayout {
+                    spacing: 4
+                    Text {
+                        text: "Concurrency"
+                        color: theme.muted
+                        font.family: theme.fontBody
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.6
+                    }
+                    StyledTextField {
+                        id: concurrencyField
+                        Layout.preferredWidth: 76
+                        placeholderText: "3"
+                        inputMethodHints: Qt.ImhDigitsOnly
+                    }
+                }
+
+                ColumnLayout {
+                    spacing: 4
+                    Text {
+                        text: "Таймаут, с"
+                        color: theme.muted
+                        font.family: theme.fontBody
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.6
+                    }
+                    StyledTextField {
+                        id: timeoutField
+                        Layout.preferredWidth: 66
+                        placeholderText: "120"
                     }
                 }
             }
         }
 
-        // Progress + counters
-        AppProgress {
+        // ── Ошибка формы ────────────────────────────────────────────────────
+        PixelRect {
+            visible: page.errorText.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: 8
-            value: page.progress
-            indeterminate: backend.running && backend.totalCount === 0
-            fillColor: backend.errorCount > 0 && !backend.running ? theme.warning : theme.accent
+            Layout.preferredHeight: formError.implicitHeight + 14
+            fillColor: theme.errorBg
+            strokeColor: theme.error
+            strokeWidth: 1
+            cut: 6
+            step: 3
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                anchors.topMargin: 6
+                anchors.bottomMargin: 6
+                spacing: 8
+
+                AppIcon {
+                    source: "circle-alert"
+                    size: 15
+                    color: theme.error
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                Text {
+                    id: formError
+                    text: page.errorText
+                    color: theme.error
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+            }
         }
 
+        // ── Прогресс + KPI ──────────────────────────────────────────────────
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 14
+
+            AppProgress {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 100
+                Layout.preferredHeight: 12
+                value: page.progress
+                indeterminate: backend.running && backend.totalCount === 0
+                fillColor: theme.rose
+            }
+
+            Text {
+                text: Math.round(page.progress * 100) + "%"
+                color: theme.cream
+                font.family: theme.fontUi
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+                Layout.preferredWidth: 40
+                horizontalAlignment: Text.AlignRight
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 30
+                color: theme.borderSoft
+            }
 
             StatCard {
-                Layout.fillWidth: true
+                Layout.preferredWidth: 92
+                Layout.alignment: Qt.AlignVCenter
                 label: "Готово"
                 value: backend.doneCount
-                decimals: 0
-                accentColor: theme.success
-                hint: "из " + backend.totalCount
+                suffix: " / " + backend.totalCount
             }
             StatCard {
-                Layout.fillWidth: true
+                Layout.preferredWidth: 58
+                Layout.alignment: Qt.AlignVCenter
                 label: "Ошибки"
+                labelColor: theme.rose
+                valueColor: backend.errorCount > 0 ? theme.rose : theme.cream
                 value: backend.errorCount
-                decimals: 0
-                accentColor: theme.error
-                hint: backend.errorCount > 0 ? "есть проблемные модели" : "без ошибок"
             }
             StatCard {
-                Layout.fillWidth: true
-                label: "Ожидают"
+                Layout.preferredWidth: 78
+                Layout.alignment: Qt.AlignVCenter
+                label: "В очереди"
                 value: backend.pendingCount
-                decimals: 0
-                accentColor: theme.running
-                hint: backend.running ? "в очереди и в работе" : "очередь пуста"
             }
             StatCard {
-                Layout.fillWidth: true
+                Layout.preferredWidth: 82
+                Layout.alignment: Qt.AlignVCenter
                 label: "Время"
                 value: backend.elapsedMs / 1000
                 decimals: 1
                 suffix: " с"
-                accentColor: theme.warning
-                hint: backend.running ? "таймер идёт" : (backend.finished ? "последний прогон" : "прогон не запущен")
             }
         }
 
-        // Results + details/chart
+        // ── Основная область: сводка + таблица слева, детали справа ─────────
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -338,14 +391,14 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 320
                 Layout.fillHeight: true
+                Layout.minimumWidth: 260
                 spacing: 8
 
-                // Per-provider summary cards
+                // Сводка по провайдерам
                 Flow {
                     id: summaryFlow
-                    readonly property int columns: Math.max(1, Math.min(page.summary.length, Math.floor(width / 240)))
+                    readonly property int columns: Math.max(1, Math.min(page.summary.length, Math.floor((width + spacing) / 128)))
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                     visible: page.summary.length > 0
@@ -353,58 +406,69 @@ Item {
 
                     Repeater {
                         model: page.summary
-                        Rectangle {
+                        GlassCard {
+                            id: sumCard
                             required property var modelData
 
                             width: Math.floor((summaryFlow.width - (summaryFlow.columns - 1) * summaryFlow.spacing) / summaryFlow.columns)
-                            height: 50
-                            radius: theme.radiusMd
-                            color: theme.surface
-                            border.width: 1
-                            border.color: theme.border
+                            height: 52
+                            cardColor: sumHover.hovered ? theme.surfaceHi : theme.surface
+
+                            HoverHandler { id: sumHover }
 
                             ColumnLayout {
-                                id: sumCol
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
-                                spacing: 2
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 6
+                                anchors.bottomMargin: 6
+                                spacing: 1
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: 6
+
                                     Text {
-                                        text: modelData.name
-                                        color: theme.text
+                                        text: sumCard.modelData.name
+                                        color: theme.cream
+                                        font.family: theme.fontBody
                                         font.pixelSize: 12
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
                                     Text {
-                                        text: modelData.done + "/" + modelData.total + " готово"
-                                        color: theme.textMuted
-                                        font.pixelSize: 11
-                                    }
-                                    Text {
-                                        visible: modelData.errors > 0
-                                        text: "ошибок " + modelData.errors
-                                        color: theme.error
-                                        font.pixelSize: 11
+                                        text: "ср. " + theme.fmtTps(sumCard.modelData.avgTps)
+                                        color: theme.textSoft
+                                        font.family: theme.fontMono
+                                        font.pixelSize: 10
                                     }
                                 }
 
-                                Text {
-                                    text: "ср. TPS " + theme.fmtTps(modelData.avgTps)
-                                        + (modelData.bestModel && modelData.bestModel.length > 0
-                                            ? " · лучшая: " + modelData.bestModel + " (" + theme.fmtTps(modelData.bestTps) + ")"
-                                            : "")
-                                    color: theme.textDim
-                                    font.pixelSize: 11
-                                    elide: Text.ElideRight
+                                RowLayout {
                                     Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Text {
+                                        text: sumCard.modelData.total + " " + theme.plural(sumCard.modelData.total, "модель", "модели", "моделей")
+                                            + (sumCard.modelData.errors > 0 ? " · ошибок " + sumCard.modelData.errors : "")
+                                        color: sumCard.modelData.errors > 0 ? theme.error : theme.muted
+                                        font.family: theme.fontBody
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                        Layout.minimumWidth: 0
+                                    }
+                                    Text {
+                                        text: sumCard.modelData.bestModel && sumCard.modelData.bestModel.length > 0
+                                            ? sumCard.modelData.bestModel + " · " + theme.fmtTps(sumCard.modelData.bestTps)
+                                            : "—"
+                                        color: theme.muted
+                                        font.family: theme.fontMono
+                                        font.pixelSize: 10
+                                        horizontalAlignment: Text.AlignRight
+                                        elide: Text.ElideMiddle
+                                        Layout.fillWidth: true
+                                    }
                                 }
                             }
                         }
@@ -414,224 +478,72 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
+
                     Text {
                         text: "Результаты"
-                        color: theme.text
+                        color: theme.cream
+                        font.family: theme.fontUi
                         font.pixelSize: 14
                         font.weight: Font.DemiBold
                     }
                     Text {
                         text: page.results.length > 0 ? (page.results.length + " мод.") : ""
-                        color: theme.textDim
-                        font.pixelSize: 12
+                        color: theme.muted
+                        font.family: theme.fontBody
+                        font.pixelSize: 11
                     }
                     Item { Layout.fillWidth: true }
                     Text {
                         visible: backend.running
                         text: backend.doneCount + backend.errorCount + " из " + backend.totalCount + " · " + theme.fmtElapsed(backend.elapsedMs)
-                        color: theme.running
-                        font.pixelSize: 12
+                        color: theme.rose
+                        font.family: theme.fontMono
+                        font.pixelSize: 10
                     }
                 }
 
-                Item {
+                ResultsTable {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-
-                    ListView {
-                        id: resultsList
-                        anchors.fill: parent
-                        visible: page.results.length > 0
-                        clip: true
-                        spacing: 6
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: page.results
-
-                        ScrollBar.vertical: ScrollBar {
-                            id: resultsScroll
-                            policy: ScrollBar.AsNeeded
-                            contentItem: Rectangle {
-                                implicitWidth: 6
-                                radius: 3
-                                color: theme.borderStrong
-                                visible: resultsScroll.size < 1.0
-                            }
-                        }
-
-                        add: Transition {
-                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 }
-                        }
-                        remove: Transition {
-                            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 140 }
-                        }
-                        displaced: Transition {
-                            NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
-                        }
-
-                        delegate: Item {
-                            id: resultItem
-                            required property var modelData
-                            required property int index
-
-                            readonly property bool showHeader: page.showHeaderFor(index)
-                            readonly property string key: page.rowKey(modelData)
-
-                            width: ListView.view.width
-                            height: col.implicitHeight
-
-                            Column {
-                                id: col
-                                width: parent.width
-                                spacing: 6
-
-                                Item {
-                                    width: parent.width
-                                    height: resultItem.showHeader ? providerLabel.implicitHeight + 8 : 0
-                                    visible: resultItem.showHeader
-
-                                    RowLayout {
-                                        id: providerLabel
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        spacing: 8
-
-                                        Rectangle {
-                                            Layout.preferredWidth: 6
-                                            Layout.preferredHeight: 6
-                                            radius: 3
-                                            color: theme.accent
-                                        }
-                                        Text {
-                                            text: resultItem.modelData.provider || "—"
-                                            color: theme.textMuted
-                                            font.pixelSize: 12
-                                            font.weight: Font.DemiBold
-                                            Layout.fillWidth: true
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                }
-
-                                ModelRow {
-                                    width: parent.width
-                                    result: resultItem.modelData
-                                    maxTps: page.maxTps
-                                    selected: page.selectedKey === resultItem.key
-                                    onActivated: page.selectedKey = page.selectedKey === resultItem.key ? "" : resultItem.key
-                                }
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        width: Math.max(0, Math.min(parent.width - 32, 420))
-                        visible: page.results.length === 0
-                        spacing: 6
-
-                        Text {
-                            text: backend.running ? "Ожидание первых событий…" : "Результатов пока нет"
-                            color: theme.textMuted
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
-                        Text {
-                            text: backend.running
-                                ? "Модели появятся по мере загрузки списков провайдеров."
-                                : "Выберите провайдеров на вкладке «Провайдеры» и нажмите «Запустить»."
-                            color: theme.textDim
-                            font.pixelSize: 12
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
+                    Layout.minimumHeight: 110
+                    results: page.results
+                    selectedKey: page.selectedKey
+                    maxTps: page.maxTps
+                    emptyTitle: backend.running ? "Ожидание первых событий…" : "Результатов пока нет"
+                    emptyText: backend.running
+                        ? "Модели появятся по мере загрузки списков провайдеров."
+                        : "Выберите провайдеров на вкладке «Провайдеры» и нажмите «Запустить»."
+                    onActivated: function(key) {
+                        page.selectedKey = page.selectedKey === key ? "" : key
                     }
                 }
             }
 
-            ColumnLayout {
+            ResultDetail {
                 Layout.fillWidth: false
-                Layout.minimumWidth: 300
                 Layout.preferredWidth: 340
-                Layout.maximumWidth: 360
+                Layout.minimumWidth: 340
+                Layout.maximumWidth: 340
                 Layout.fillHeight: true
-                spacing: 8
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: false
-                    spacing: 6
-
-                    Text {
-                        text: "Графики"
-                        color: theme.text
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                        Layout.fillWidth: true
-                    }
-
-                    AppButton {
-                        text: "TPS"
-                        small: true
-                        variant: page.chartMode === "tps" ? "primary" : "secondary"
-                        onClicked: page.chartMode = "tps"
-                    }
-                    AppButton {
-                        text: "TTFT"
-                        small: true
-                        variant: page.chartMode === "ttft" ? "primary" : "secondary"
-                        onClicked: page.chartMode = "ttft"
-                    }
-                }
-
-                BarChart {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 150
-                    title: page.chartMode === "tps" ? "Скорость (TPS)" : "TTFT"
-                    unit: page.chartMode === "tps" ? " tok/s" : " мс"
-                    decimals: page.chartMode === "tps" ? 1 : 0
-                    items: page.chartMode === "tps" ? page.tpsItems : page.ttftItems
-                    barColor: page.chartMode === "tps" ? theme.accent : theme.running
-                    emptyText: backend.running ? "Появятся после первых ответов" : "Нет завершённых моделей"
-                }
-
-                ResultDetail {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 100
-                    result: page.selectedResult
-                }
-
-                GlassCard {
-                    visible: page.selectedResult === null
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 100
-
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: 6
-
-                        Text {
-                            text: "Детали модели"
-                            color: theme.textMuted
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
-                            Layout.alignment: Qt.AlignHCenter
-                        }
-                        Text {
-                            text: "Нажмите на строку результата, чтобы увидеть\nполные метрики и текст ошибки"
-                            color: theme.textDim
-                            font.pixelSize: 12
-                            horizontalAlignment: Text.AlignHCenter
-                        }
-                    }
-                }
+                Layout.minimumHeight: 110
+                result: page.selectedResult
+                maxTps: page.maxTps
             }
+        }
+
+        // ── Диаграмма ────────────────────────────────────────────────────────
+        BarChart {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 168
+            title: page.chartMode === "tps" ? "TPS по моделям" : "TTFT по моделям"
+            unit: page.chartMode === "tps" ? " tok/s" : " мс"
+            decimals: page.chartMode === "tps" ? 1 : 0
+            items: page.chartMode === "tps" ? page.tpsItems : page.ttftItems
+            barColor: theme.cream
+            modes: ["TPS", "TTFT"]
+            modeIndex: page.chartMode === "tps" ? 0 : 1
+            onModeSelected: function(index) { page.chartMode = index === 0 ? "tps" : "ttft" }
+            emptyText: backend.running ? "Появятся после первых ответов" : "Нет завершённых моделей"
         }
     }
 }

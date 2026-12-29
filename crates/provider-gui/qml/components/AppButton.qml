@@ -1,76 +1,89 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
+// Kнопка в стиле референсов: stepped-углы, cream primary / ghost / danger.
 Button {
     id: control
     // primary | secondary | ghost | danger
     property string variant: "secondary"
     property bool small: false
+    property string iconSource: ""
+    property int iconSize: small ? 13 : 15
 
-    implicitHeight: small ? 30 : 38
-    implicitWidth: Math.max(small ? 72 : 100, contentLabel.implicitWidth + (small ? 24 : 34))
+    readonly property color labelColor: variant === "primary" ? theme.creamInk
+        : variant === "danger" ? theme.error
+        : variant === "ghost" ? theme.textSoft
+        : theme.text
+
+    function bgColor() {
+        if (variant === "primary")
+            return down ? theme.textSoft : hovered ? "#ffffff" : theme.cream
+        if (variant === "danger")
+            return down ? theme.errorBg : hovered ? theme.alpha(theme.error, 0.14) : "transparent"
+        if (variant === "ghost")
+            return down ? Qt.rgba(1, 1, 1, 0.10) : hovered ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+        return down ? theme.surface : hovered ? theme.surfaceHigh : theme.surfaceHi
+    }
+
+    function borderColor() {
+        if (variant === "primary")
+            return "transparent"
+        if (variant === "danger")
+            return theme.alpha(theme.error, 0.7)
+        if (variant === "ghost")
+            return hovered ? theme.borderStrong : theme.border
+        return hovered ? theme.borderStrong : theme.border
+    }
+
+    implicitHeight: small ? 28 : 34
+    implicitWidth: Math.max(small ? 64 : 88, contentRow.implicitWidth + (small ? 22 : 28))
+    font.family: theme.fontBody
     font.pixelSize: small ? 12 : 13
     font.weight: Font.DemiBold
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
-    opacity: enabled ? 1.0 : 0.45
-    scale: down ? 0.96 : (hovered && enabled ? 1.02 : 1.0)
+    opacity: enabled ? 1.0 : 0.4
+    scale: down ? 0.97 : 1.0
 
-    Behavior on scale { NumberAnimation { duration: theme.durFast; easing.type: theme.easeOut } }
+    Behavior on scale { NumberAnimation { duration: 90; easing.type: theme.easeOut } }
     Behavior on opacity { NumberAnimation { duration: theme.durFast } }
 
-    function baseColor() {
-        if (variant === "primary")
-            return theme.accent
-        if (variant === "danger")
-            return "#5a2330"
-        if (variant === "ghost")
-            return "transparent"
-        return theme.surfaceHigh
-    }
-    function hoverColor() {
-        if (variant === "primary")
-            return theme.accentHover
-        if (variant === "danger")
-            return "#7a2c3c"
-        if (variant === "ghost")
-            return Qt.rgba(1, 1, 1, 0.06)
-        return theme.border
-    }
-    function pressColor() {
-        if (variant === "primary")
-            return theme.accentPress
-        if (variant === "danger")
-            return "#481c27"
-        return theme.surfaceAlt
-    }
-    function textColor() {
-        if (variant === "primary")
-            return "#ffffff"
-        if (variant === "danger")
-            return "#ffdada"
-        if (variant === "ghost")
-            return hovered ? theme.text : theme.textMuted
-        return theme.text
+    contentItem: Item {
+        implicitWidth: contentRow.implicitWidth
+        implicitHeight: contentRow.implicitHeight
+
+        Row {
+            id: contentRow
+            anchors.centerIn: parent
+            spacing: 7
+
+            AppIcon {
+                visible: control.iconSource.length > 0
+                width: control.iconSize
+                height: control.iconSize
+                source: control.iconSource
+                color: control.labelColor
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Text {
+                id: label
+                text: control.text
+                color: control.labelColor
+                font: control.font
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
     }
 
-    contentItem: Text {
-        id: contentLabel
-        text: control.text
-        color: control.textColor()
-        font: control.font
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-        Behavior on color { ColorAnimation { duration: theme.durFast } }
-    }
-
-    background: Rectangle {
-        radius: theme.radiusSm + 2
-        color: control.down ? control.pressColor() : (control.hovered ? control.hoverColor() : control.baseColor())
-        border.width: control.variant === "secondary" || control.variant === "danger" ? 1 : 0
-        border.color: control.variant === "danger" ? "#a3404f" : control.visualFocus ? theme.accent : theme.borderStrong
-        Behavior on color { ColorAnimation { duration: theme.durFast } }
-        Behavior on border.color { ColorAnimation { duration: theme.durFast } }
+    background: PixelRect {
+        anchors.fill: parent
+        fillColor: control.bgColor()
+        strokeColor: control.borderColor()
+        strokeWidth: 1
+        cut: control.small ? 6 : 8
+        step: control.small ? 3 : 4
+        Behavior on fillColor { ColorAnimation { duration: theme.durFast } }
+        Behavior on strokeColor { ColorAnimation { duration: theme.durFast } }
     }
 }

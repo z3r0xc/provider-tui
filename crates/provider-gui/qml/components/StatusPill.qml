@@ -1,72 +1,57 @@
 import QtQuick
 import QtQuick.Layouts
 
-Rectangle {
+Item {
     id: root
     property string status: "waiting"
     property string label: ""
 
     readonly property color tint: theme.statusColor(status)
+    readonly property color fill: status === "done" ? theme.successBg
+        : status === "error" ? theme.errorBg
+        : status === "running" ? theme.surfaceRose
+        : theme.surfaceHi
 
-    implicitWidth: row.implicitWidth + 18
-    implicitHeight: 24
-    radius: height / 2
-    color: Qt.rgba(tint.r, tint.g, tint.b, 0.12)
-    border.width: 1
-    border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.35)
-    Behavior on color { ColorAnimation { duration: theme.durNormal } }
-    Behavior on border.color { ColorAnimation { duration: theme.durNormal } }
+    implicitWidth: row.implicitWidth + 16
+    implicitHeight: 20
+
+    PixelRect {
+        anchors.fill: parent
+        fillColor: root.fill
+        strokeColor: theme.alpha(root.tint, 0.45)
+        strokeWidth: 1
+        cut: 4
+        step: 2
+        Behavior on fillColor { ColorAnimation { duration: theme.durNormal } }
+        Behavior on strokeColor { ColorAnimation { duration: theme.durNormal } }
+    }
 
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 6
+        spacing: 5
 
-        Item {
-            Layout.preferredWidth: 9
-            Layout.preferredHeight: 9
-            Layout.alignment: Qt.AlignVCenter
+        Rectangle {
+            visible: root.status !== "waiting"
+            Layout.preferredWidth: 6
+            Layout.preferredHeight: 6
+            color: root.tint
 
-            Rectangle {
-                id: dot
-                anchors.centerIn: parent
-                width: 7
-                height: 7
-                radius: 3.5
-                color: root.tint
-                Behavior on color { ColorAnimation { duration: theme.durFast } }
-            }
-
-            Rectangle {
-                id: pulse
-                anchors.centerIn: parent
-                width: 7
-                height: 7
-                radius: 3.5
-                color: "transparent"
-                border.width: 1.5
-                border.color: root.tint
-                visible: root.status === "running"
-                opacity: 0
-                scale: 1
-
-                SequentialAnimation {
-                    running: root.status === "running"
-                    loops: Animation.Infinite
-                    ParallelAnimation {
-                        NumberAnimation { target: pulse; property: "scale"; from: 1.0; to: 2.6; duration: 1100; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: pulse; property: "opacity"; from: 0.8; to: 0.0; duration: 1100; easing.type: Easing.OutQuad }
-                    }
-                }
+            SequentialAnimation on opacity {
+                running: root.status === "running"
+                loops: Animation.Infinite
+                NumberAnimation { from: 1.0; to: 0.35; duration: 550; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 0.35; to: 1.0; duration: 550; easing.type: Easing.InOutSine }
             }
         }
 
         Text {
             text: root.label.length > 0 ? root.label : theme.statusText(root.status)
             color: root.tint
-            font.pixelSize: 11
+            font.family: theme.fontBody
+            font.pixelSize: 10
             font.weight: Font.DemiBold
-            Behavior on color { ColorAnimation { duration: theme.durFast } }
+            font.letterSpacing: 0.3
         }
     }
 }

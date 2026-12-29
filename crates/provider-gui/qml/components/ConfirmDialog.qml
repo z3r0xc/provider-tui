@@ -21,64 +21,83 @@ Dialog {
     focus: true
     closePolicy: Popup.CloseOnEscape
     width: 420
-    padding: 22
+    padding: 20
 
-    Overlay.modal: Rectangle { color: theme.overlay }
+    Overlay.modal: Rectangle {
+        color: theme.overlay
+    }
 
     enter: Transition {
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 170; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: 190; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 180; easing.type: Easing.OutCubic }
         }
     }
     exit: Transition {
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 130; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "scale"; from: 1; to: 0.96; duration: 130; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 140; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 1; to: 0.97; duration: 140; easing.type: Easing.OutCubic }
         }
     }
 
-    background: Rectangle {
-        radius: theme.radiusXl
-        color: theme.surface
-        border.width: 1
-        border.color: theme.borderStrong
+    background: PixelRect {
+        fillColor: theme.surface
+        strokeColor: theme.borderStrong
+        strokeWidth: 1
+        cut: 10
+        step: 5
     }
 
     contentItem: ColumnLayout {
         spacing: 12
 
-        Text {
-            text: dialog.heading
-            color: theme.text
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
+        RowLayout {
             Layout.fillWidth: true
+            spacing: 8
+
+            AppIcon {
+                source: "circle-alert"
+                size: 18
+                color: theme.error
+                Layout.alignment: Qt.AlignTop
+            }
+            Text {
+                text: dialog.heading
+                color: theme.cream
+                font.family: theme.fontUi
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
         }
 
         Text {
             text: dialog.message
-            color: theme.textMuted
-            font.pixelSize: 13
+            color: theme.textSoft
+            font.family: theme.fontBody
+            font.pixelSize: 12
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
+            Layout.leftMargin: 26
         }
 
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 6
-            spacing: 10
+            spacing: 8
 
             Item { Layout.fillWidth: true }
 
             AppButton {
                 text: "Отмена"
-                variant: "secondary"
+                variant: "ghost"
                 onClicked: dialog.close()
             }
 
             AppButton {
                 text: dialog.confirmText
+                iconSource: "trash-2"
                 variant: "danger"
                 onClicked: {
                     dialog.close()

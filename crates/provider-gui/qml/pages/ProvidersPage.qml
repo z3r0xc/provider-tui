@@ -18,6 +18,8 @@ Item {
         return n
     }
     readonly property bool allSelected: providers.length > 0 && selectedCount === providers.length
+    readonly property int dockWidth: Math.max(300, Math.min(380, Math.round(page.width * 0.42)))
+    readonly property bool compact: page.width < 850
 
     function openAdd() {
         providerDialog.openForAdd()
@@ -40,41 +42,67 @@ Item {
                           "Удалить")
     }
 
+    // Правая док-панель формы
+    ProviderDialog {
+        id: providerDialog
+        z: 10
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: page.dockWidth
+    }
+
+    // Левая область: список
     ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 22
-        spacing: 14
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 24
+        anchors.rightMargin: page.dockWidth + 16
+        anchors.topMargin: 18
+        anchors.bottomMargin: 18
+        spacing: 12
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: 1
 
                 Text {
                     text: "Провайдеры"
-                    color: theme.text
-                    font.pixelSize: 24
+                    color: theme.cream
+                    font.family: theme.fontUi
+                    font.pixelSize: 32
                     font.weight: Font.Bold
                 }
                 Text {
                     text: "OpenAI-совместимые API: адрес, ключ и участие в проверке"
-                    color: theme.textMuted
-                    font.pixelSize: 13
+                    color: theme.muted
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
             }
 
             AppButton {
+                visible: !page.compact
                 text: page.allSelected ? "Снять выбор" : "Выбрать все"
-                variant: "secondary"
+                variant: "ghost"
                 enabled: page.providers.length > 0
                 onClicked: backend.selectAllProviders(!page.allSelected)
             }
 
             AppButton {
-                text: "+ Добавить провайдера"
+                visible: !page.compact
+                text: "Добавить провайдера"
+                iconSource: "plus"
                 variant: "primary"
                 onClicked: page.openAdd()
             }
@@ -82,215 +110,308 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
+            visible: page.compact
             spacing: 8
 
-            Rectangle {
-                visible: page.providers.length > 0
-                Layout.preferredWidth: statusDot.width + statusText.implicitWidth + 22
-                Layout.preferredHeight: 26
-                radius: 13
-                color: theme.surfaceAlt
-                border.width: 1
-                border.color: theme.border
+            Item { Layout.fillWidth: true }
+
+            AppButton {
+                small: true
+                text: page.allSelected ? "Снять выбор" : "Выбрать все"
+                variant: "ghost"
+                enabled: page.providers.length > 0
+                onClicked: backend.selectAllProviders(!page.allSelected)
+            }
+
+            AppButton {
+                small: true
+                text: "Добавить провайдера"
+                iconSource: "plus"
+                variant: "primary"
+                onClicked: page.openAdd()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            visible: page.providers.length > 0
+
+            PixelRect {
+                Layout.preferredWidth: selectLabel.implicitWidth + 26
+                Layout.preferredHeight: 24
+                fillColor: theme.surfaceHi
+                strokeColor: theme.borderSoft
+                strokeWidth: 1
+                cut: 4
+                step: 2
 
                 RowLayout {
                     anchors.centerIn: parent
                     spacing: 6
+
                     Rectangle {
-                        id: statusDot
-                        Layout.preferredWidth: 7
-                        Layout.preferredHeight: 7
-                        radius: 3.5
+                        Layout.preferredWidth: 6
+                        Layout.preferredHeight: 6
                         color: page.selectedCount > 0 ? theme.success : theme.warning
                     }
                     Text {
-                        id: statusText
+                        id: selectLabel
                         text: "Выбрано " + page.selectedCount + " из " + page.providers.length
-                        color: theme.textMuted
-                        font.pixelSize: 12
+                        color: theme.textSoft
+                        font.family: theme.fontBody
+                        font.pixelSize: 10
                     }
                 }
             }
 
             Text {
-                visible: page.providers.length > 0
                 text: "Нажмите на карточку, чтобы включить или исключить провайдера из проверки"
-                color: theme.textDim
-                font.pixelSize: 12
+                color: theme.dim
+                font.family: theme.fontBody
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
         }
 
-        ListView {
-            id: providerList
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            spacing: 8
-            boundsBehavior: Flickable.StopAtBounds
-            visible: page.providers.length > 0
-            model: page.providers
 
-            ScrollBar.vertical: ScrollBar {
-                id: providerScroll
-                policy: ScrollBar.AsNeeded
-                contentItem: Rectangle {
-                    implicitWidth: 6
-                    radius: 3
-                    color: theme.borderStrong
-                    visible: providerScroll.size < 1.0
-                }
-            }
+            ListView {
+                id: providerList
+                anchors.fill: parent
+                clip: true
+                spacing: 8
+                boundsBehavior: Flickable.StopAtBounds
+                visible: page.providers.length > 0
+                model: page.providers
 
-            add: Transition {
-                ParallelAnimation {
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 220; easing.type: Easing.OutCubic }
-                }
-            }
-            remove: Transition {
-                ParallelAnimation {
-                    NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 150; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "scale"; from: 1; to: 0.97; duration: 150; easing.type: Easing.OutCubic }
-                }
-            }
-            displaced: Transition {
-                NumberAnimation { properties: "y"; duration: 220; easing.type: Easing.OutCubic }
-            }
-
-            delegate: GlassCard {
-                id: card
-                required property var modelData
-                required property int index
-
-                width: ListView.view.width
-                height: 78
-                cardColor: modelData.selected ? theme.surfaceAlt : theme.surface
-                borderColor: hover.hovered ? theme.borderStrong : (modelData.selected ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45) : theme.border)
-
-                HoverHandler { id: hover }
-                TapHandler {
-                    onTapped: backend.toggleProvider(card.index, !card.modelData.selected)
-                }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    spacing: 12
-
-                    Rectangle {
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        Layout.alignment: Qt.AlignVCenter
-                        radius: 6
-                        color: card.modelData.selected ? theme.accent : "transparent"
-                        border.width: 1.5
-                        border.color: card.modelData.selected ? theme.accent : theme.borderStrong
-
-                        Behavior on color { ColorAnimation { duration: theme.durFast } }
-                        Behavior on border.color { ColorAnimation { duration: theme.durFast } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "✓"
-                            color: "#ffffff"
-                            font.pixelSize: 14
-                            font.bold: true
-                            opacity: card.modelData.selected ? 1 : 0
-                            scale: card.modelData.selected ? 1 : 0.5
-                            Behavior on opacity { NumberAnimation { duration: theme.durFast } }
-                            Behavior on scale { NumberAnimation { duration: theme.durFast; easing.type: theme.easeOut } }
-                        }
+                ScrollBar.vertical: ScrollBar {
+                    id: providerScroll
+                    policy: ScrollBar.AsNeeded
+                    contentItem: Rectangle {
+                        implicitWidth: 6
+                        color: theme.borderStrong
+                        visible: providerScroll.size < 1.0
                     }
+                }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 100
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 2
+                add: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "y"; from: 12; to: 0; duration: 200; easing.type: Easing.OutCubic }
+                    }
+                }
+                remove: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 160; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "scale"; from: 1; to: 0.98; duration: 160; easing.type: Easing.OutCubic }
+                    }
+                }
+                displaced: Transition {
+                    NumberAnimation { property: "y"; duration: 180; easing.type: theme.easeOut }
+                }
 
-                        Text {
-                            text: card.modelData.name
-                            color: theme.text
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
+                delegate: GlassCard {
+                    id: card
+                    required property var modelData
+                    required property int index
+
+                    readonly property bool showKey: width >= 470
+                    readonly property bool showPill: width >= 390
+                    readonly property color storageColor: backend.keyringMode ? theme.success : theme.warning
+
+                    width: ListView.view.width
+                    height: 76
+                    cardColor: hover.hovered ? theme.surfaceHi : theme.surface
+                    borderColor: hover.hovered ? theme.borderStrong : theme.border
+
+                    HoverHandler { id: hover }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 10
+                        spacing: 8
+
+                        RowLayout {
                             Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: 10
+
+                            TapHandler {
+                                onTapped: backend.toggleProvider(card.index, !card.modelData.selected)
+                            }
+
+                            // Кастомный stepped-чекбокс
+                            PixelRect {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 20
+                                Layout.alignment: Qt.AlignVCenter
+                                fillColor: card.modelData.selected ? theme.rose : "transparent"
+                                strokeColor: card.modelData.selected ? theme.rose : theme.border
+                                strokeWidth: 1
+                                cut: 4
+                                step: 2
+                                Behavior on fillColor { ColorAnimation { duration: theme.durFast } }
+                                Behavior on strokeColor { ColorAnimation { duration: theme.durFast } }
+
+                                AppIcon {
+                                    anchors.centerIn: parent
+                                    source: "check"
+                                    size: 13
+                                    color: theme.creamInk
+                                    visible: card.modelData.selected
+                                }
+                            }
+
+                            // Плитка бренда
+                            PixelRect {
+                                Layout.preferredWidth: 40
+                                Layout.preferredHeight: 40
+                                Layout.alignment: Qt.AlignVCenter
+                                fillColor: theme.surfaceHi
+                                strokeColor: theme.borderSoft
+                                strokeWidth: 1
+                                cut: 6
+                                step: 3
+
+                                AppIcon {
+                                    anchors.centerIn: parent
+                                    source: theme.brandStem(card.modelData.brand, card.modelData.name)
+                                    size: 22
+                                    color: theme.cream
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 60
+                                Layout.alignment: Qt.AlignVCenter
+                                spacing: 1
+
+                                Text {
+                                    text: card.modelData.name
+                                    color: theme.cream
+                                    font.family: theme.fontBody
+                                    font.pixelSize: 13
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                                Text {
+                                    text: card.modelData.baseUrl
+                                    color: theme.muted
+                                    font.family: theme.fontBody
+                                    font.pixelSize: 11
+                                    elide: Text.ElideMiddle
+                                    Layout.fillWidth: true
+                                }
+                            }
+
+                            // Маскированный ключ
+                            PixelRect {
+                                visible: card.showKey
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: keyLabel.implicitWidth + 16
+                                Layout.preferredHeight: 24
+                                fillColor: theme.surfaceHi
+                                strokeColor: theme.borderSoft
+                                strokeWidth: 1
+                                cut: 4
+                                step: 2
+
+                                Text {
+                                    id: keyLabel
+                                    anchors.centerIn: parent
+                                    text: card.modelData.maskedKey && card.modelData.maskedKey.length > 0
+                                        ? card.modelData.maskedKey
+                                        : "ключ не задан"
+                                    color: theme.textSoft
+                                    font.family: theme.fontMono
+                                    font.pixelSize: 10
+                                }
+                            }
+
+                            // Статус хранения
+                            PixelRect {
+                                visible: card.showPill
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: pillLabel.implicitWidth + 16
+                                Layout.preferredHeight: 22
+                                fillColor: backend.keyringMode ? theme.successBg : theme.warningBg
+                                strokeColor: theme.alpha(card.storageColor, 0.45)
+                                strokeWidth: 1
+                                cut: 4
+                                step: 2
+
+                                Text {
+                                    id: pillLabel
+                                    anchors.centerIn: parent
+                                    text: backend.keyringMode ? "Keyring" : "Plaintext"
+                                    color: card.storageColor
+                                    font.family: theme.fontBody
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                }
+                            }
                         }
-                        Text {
-                            text: card.modelData.baseUrl
-                            color: theme.textMuted
-                            font.pixelSize: 12
-                            elide: Text.ElideMiddle
-                            Layout.fillWidth: true
+
+                        IconButton {
+                            iconSource: "pencil"
+                            iconSize: 16
+                            Layout.alignment: Qt.AlignVCenter
+                            onClicked: page.openEdit(card.index)
                         }
-                    }
 
-                    Rectangle {
-                        Layout.alignment: Qt.AlignVCenter
-                        implicitWidth: keyLabel.implicitWidth + 20
-                        implicitHeight: 26
-                        radius: 7
-                        color: theme.surfaceHigh
-                        border.width: 1
-                        border.color: theme.border
-
-                        Text {
-                            id: keyLabel
-                            anchors.centerIn: parent
-                            text: card.modelData.maskedKey && card.modelData.maskedKey.length > 0 ? card.modelData.maskedKey : "ключ не задан"
-                            color: theme.textMuted
-                            font.pixelSize: 11
-                            font.family: "Consolas"
+                        IconButton {
+                            iconSource: "trash-2"
+                            iconSize: 16
+                            variant: "danger"
+                            Layout.alignment: Qt.AlignVCenter
+                            onClicked: page.askDelete(card.index)
                         }
-                    }
-
-                    AppButton {
-                        text: "Изменить"
-                        variant: "secondary"
-                        small: true
-                        Layout.alignment: Qt.AlignVCenter
-                        onClicked: page.openEdit(card.index)
-                    }
-
-                    AppButton {
-                        text: "Удалить"
-                        variant: "danger"
-                        small: true
-                        Layout.alignment: Qt.AlignVCenter
-                        onClicked: page.askDelete(card.index)
                     }
                 }
             }
-        }
 
-        GlassCard {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            visible: page.providers.length === 0
-            implicitHeight: 240
-
+            // Пустое состояние
             ColumnLayout {
                 anchors.centerIn: parent
-                spacing: 10
+                width: Math.max(0, Math.min(parent.width - 32, 360))
+                visible: page.providers.length === 0
+                spacing: 8
 
+                AppIcon {
+                    source: "server"
+                    size: 28
+                    color: theme.muted
+                    Layout.alignment: Qt.AlignHCenter
+                }
                 Text {
                     text: "Провайдеры не добавлены"
-                    color: theme.text
+                    color: theme.cream
+                    font.family: theme.fontUi
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
                     Layout.alignment: Qt.AlignHCenter
                 }
                 Text {
                     text: "Добавьте OpenAI-совместимый провайдер: имя, Base URL и API-ключ."
-                    color: theme.textMuted
-                    font.pixelSize: 13
-                    Layout.alignment: Qt.AlignHCenter
+                    color: theme.muted
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
                 }
                 AppButton {
-                    text: "+ Добавить провайдера"
+                    text: "Добавить провайдера"
+                    iconSource: "plus"
                     variant: "primary"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
@@ -300,19 +421,21 @@ Item {
         }
     }
 
-    ProviderDialog {
-        id: providerDialog
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
-    }
-
     ConfirmDialog {
         id: confirmDelete
         x: Math.round((page.width - width) / 2)
         y: Math.round((page.height - height) / 2)
         onConfirmed: {
-            if (page.deleteIndex >= 0)
-                backend.deleteProvider(page.deleteIndex)
+            var idx = page.deleteIndex
+            if (idx >= 0) {
+                if (providerDialog.active) {
+                    if (providerDialog.editIndex === idx)
+                        providerDialog.cancel()
+                    else if (providerDialog.editIndex > idx)
+                        providerDialog.editIndex -= 1
+                }
+                backend.deleteProvider(idx)
+            }
             page.deleteIndex = -1
         }
     }

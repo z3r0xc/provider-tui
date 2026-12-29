@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 Rectangle {
@@ -7,24 +8,23 @@ Rectangle {
     signal navigate(int index)
 
     readonly property var items: [
-        { glyph: "◈", title: "Провайдеры", hint: "Ключи и адреса" },
-        { glyph: "▶", title: "Проверка", hint: "Запуск моделей" },
-        { glyph: "◷", title: "История", hint: "Прошлые запуски" },
-        { glyph: "⚙", title: "Настройки", hint: "Хранилище и пути" }
+        { icon: "layers", title: "Провайдеры", hint: "Ключи и адреса" },
+        { icon: "play", title: "Проверка", hint: "Запуск моделей" },
+        { icon: "history", title: "История", hint: "Прошлые запуски" },
+        { icon: "settings", title: "Настройки", hint: "Хранилище и пути" }
     ]
 
-    readonly property int itemHeight: 58
-    readonly property int topOffset: 82
+    readonly property int itemHeight: 56
+    readonly property int topOffset: 92
 
-    color: theme.surface
-    border.width: 0
+    color: theme.bg
 
     Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 1
-        color: theme.border
+        color: theme.borderSoft
     }
 
     // Brand
@@ -32,55 +32,65 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.leftMargin: 18
-        anchors.rightMargin: 18
-        anchors.topMargin: 20
+        anchors.leftMargin: 16
+        anchors.rightMargin: 10
+        anchors.topMargin: 18
         spacing: 10
 
-        Rectangle {
-            Layout.preferredWidth: 32
-            Layout.preferredHeight: 32
-            radius: 9
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: theme.accentHover }
-                GradientStop { position: 1.0; color: theme.accentPress }
-            }
-            Text {
-                anchors.centerIn: parent
-                text: "P"
-                color: "#ffffff"
-                font.pixelSize: 17
-                font.weight: Font.Bold
-            }
+        Image {
+            Layout.preferredWidth: 34
+            Layout.preferredHeight: 34
+            source: "qrc:/qt/qml/ProviderTui/assets/icon.svg"
+            sourceSize.width: 68
+            sourceSize.height: 68
+            fillMode: Image.PreserveAspectFit
+            smooth: true
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
+
             Text {
                 text: "Provider TUI"
-                color: theme.text
-                font.pixelSize: 14
+                color: theme.cream
+                font.family: theme.fontUi
+                font.pixelSize: 15
                 font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
             Text {
                 text: "проверка моделей"
-                color: theme.textDim
-                font.pixelSize: 11
+                color: theme.muted
+                font.family: theme.fontBody
+                font.pixelSize: 10
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
         }
     }
 
-    // Animated active indicator
-    Rectangle {
-        id: indicator
-        x: 0
-        y: root.topOffset + root.currentIndex * root.itemHeight + 10
-        width: 3
-        height: root.itemHeight - 20
-        radius: 1.5
-        color: theme.accent
-        Behavior on y { NumberAnimation { duration: 280; easing.type: theme.easeOut } }
+    // Скользящая подсветка активного пункта
+    PixelRect {
+        id: activeBg
+        x: 8
+        width: root.width - 16
+        height: root.itemHeight - 8
+        y: root.topOffset + root.currentIndex * root.itemHeight + 4
+        fillColor: theme.surfaceRose
+        strokeWidth: 0
+        cut: 6
+        step: 3
+        Behavior on y { NumberAnimation { duration: 180; easing.type: theme.easeOut } }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: 4
+            color: theme.rose
+        }
     }
 
     Column {
@@ -88,56 +98,61 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.topMargin: root.topOffset
-        spacing: 0
 
         Repeater {
             model: root.items
-            Rectangle {
+            Item {
                 id: navItem
                 required property var modelData
                 required property int index
 
                 readonly property bool active: root.currentIndex === index
-                property bool hovered: hover.hovered
 
                 width: root.width
                 height: root.itemHeight
-                color: active ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.12)
-                    : hovered ? Qt.rgba(1, 1, 1, 0.04)
-                    : "transparent"
+
                 HoverHandler { id: hover }
                 TapHandler { onTapped: root.navigate(navItem.index) }
-                Behavior on color { ColorAnimation { duration: theme.durFast } }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    color: hover.hovered && !navItem.active ? Qt.rgba(1, 1, 1, 0.04) : "transparent"
+                    Behavior on color { ColorAnimation { duration: theme.durFast } }
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 20
-                    anchors.rightMargin: 16
-                    spacing: 12
+                    anchors.leftMargin: 22
+                    anchors.rightMargin: 10
+                    spacing: 11
 
-                    Text {
-                        text: navItem.modelData.glyph
-                        color: navItem.active ? theme.accent : theme.textMuted
-                        font.pixelSize: 15
-                        Layout.preferredWidth: 18
-                        horizontalAlignment: Text.AlignHCenter
+                    AppIcon {
+                        source: navItem.modelData.icon
+                        size: 18
+                        color: navItem.active ? theme.cream : theme.muted
                         Behavior on color { ColorAnimation { duration: theme.durFast } }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
+
                         Text {
                             text: navItem.modelData.title
-                            color: navItem.active ? theme.text : theme.textMuted
+                            color: navItem.active ? theme.cream : theme.textSoft
+                            font.family: theme.fontBody
                             font.pixelSize: 13
                             font.weight: navItem.active ? Font.DemiBold : Font.Normal
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
                             Behavior on color { ColorAnimation { duration: theme.durFast } }
                         }
                         Text {
                             text: navItem.modelData.hint
-                            color: theme.textDim
-                            font.pixelSize: 11
+                            color: theme.muted
+                            font.family: theme.fontBody
+                            font.pixelSize: 10
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -147,46 +162,56 @@ Rectangle {
         }
     }
 
-    // Footer: keyring mode
-    Rectangle {
+    // Статус хранилища
+    Item {
+        id: footer
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 16
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.bottomMargin: 14
         height: 42
-        radius: theme.radiusSm + 2
-        color: theme.surfaceAlt
-        border.width: 1
-        border.color: theme.border
+
+        HoverHandler { id: footHover }
+        ToolTip.visible: footHover.hovered
+        ToolTip.delay: 350
+        ToolTip.text: backend.keyringMode
+            ? "Хранилище ОС: " + backend.configPath
+            : "JSON-файл: " + backend.configPath
+
+        PixelRect {
+            anchors.fill: parent
+            fillColor: theme.surface
+            strokeColor: theme.borderSoft
+            strokeWidth: 1
+            cut: 6
+            step: 3
+        }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 8
             spacing: 8
 
             Rectangle {
-                Layout.preferredWidth: 8
-                Layout.preferredHeight: 8
-                radius: 4
+                Layout.preferredWidth: 7
+                Layout.preferredHeight: 7
+                Layout.alignment: Qt.AlignVCenter
                 color: backend.keyringMode ? theme.success : theme.warning
             }
-            ColumnLayout {
+
+            Text {
                 Layout.fillWidth: true
-                spacing: 0
-                Text {
-                    text: backend.keyringMode ? "Хранилище ОС" : "JSON-файл"
-                    color: theme.text
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                }
-                Text {
-                    text: "режим хранения ключей"
-                    color: theme.textDim
-                    font.pixelSize: 10
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
+                text: backend.keyringMode ? "Хранилище ОС · подключено" : "Файл · ключи в JSON"
+                color: theme.muted
+                font.family: theme.fontBody
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                lineHeight: 1.1
             }
         }
     }

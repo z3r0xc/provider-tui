@@ -1,11 +1,10 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 ColumnLayout {
     id: root
     property var record: null
-    property string selectedKey: ""
+    property string chartMode: "tps"   // tps | ttft
 
     readonly property var rec: record || ({})
     readonly property var results: rec.results || []
@@ -20,16 +19,13 @@ ColumnLayout {
                 m = results[i].tps
         return m
     }
-    readonly property var selectedResult: {
-        if (selectedKey.length === 0)
-            return null
-        for (var i = 0; i < results.length; i++) {
-            if (rowKey(results[i]) === selectedKey)
-                return results[i]
-        }
-        return null
-    }
     readonly property string filtersText: (options.filters && options.filters.length > 0) ? options.filters.join(", ") : "все модели"
+    readonly property var optionChips: [
+        "max tokens: " + (options.maxTokens || 0),
+        "параллельно: " + (options.concurrency || 0),
+        "таймаут: " + (options.timeoutSecs || 0) + " с",
+        "фильтры: " + filtersText
+    ]
 
     function buildChart(kind) {
         var out = []
@@ -41,37 +37,32 @@ ColumnLayout {
         return out
     }
 
-    function rowKey(r) {
-        return (r.provider || "") + "\u0000" + (r.model || "")
-    }
+    spacing: 10
 
-    function showHeaderFor(index) {
-        return index === 0 || results[index - 1].provider !== results[index].provider
-    }
-
-    spacing: 12
-
-    // Run options
+    // Параметры запуска
     GlassCard {
         Layout.fillWidth: true
-        implicitHeight: optCol.implicitHeight + 38
+        implicitHeight: optCol.implicitHeight + 28
 
         ColumnLayout {
             id: optCol
             anchors.fill: parent
-            anchors.margins: 11
+            anchors.margins: 14
             spacing: 6
 
             Text {
                 text: "Параметры запуска"
-                color: theme.textMuted
-                font.pixelSize: 11
+                color: theme.muted
+                font.family: theme.fontBody
+                font.pixelSize: 10
                 font.weight: Font.DemiBold
+                font.letterSpacing: 0.8
             }
 
             Text {
                 text: root.options.prompt || "—"
-                color: theme.text
+                color: theme.cream
+                font.family: theme.fontBody
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -79,31 +70,36 @@ ColumnLayout {
                 Layout.fillWidth: true
             }
 
-            RowLayout {
+            Flow {
                 Layout.fillWidth: true
-                spacing: 14
+                Layout.preferredHeight: implicitHeight
+                spacing: 6
 
-                Text {
-                    text: "max tokens: " + (root.options.maxTokens || 0)
-                    color: theme.textDim
-                    font.pixelSize: 11
-                }
-                Text {
-                    text: "параллельно: " + (root.options.concurrency || 0)
-                    color: theme.textDim
-                    font.pixelSize: 11
-                }
-                Text {
-                    text: "таймаут: " + (root.options.timeoutSecs || 0) + " с"
-                    color: theme.textDim
-                    font.pixelSize: 11
-                }
-                Text {
-                    text: "фильтры: " + root.filtersText
-                    color: theme.textDim
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
+                Repeater {
+                    model: root.optionChips
+
+                    PixelRect {
+                        required property var modelData
+                        width: Math.min(280, String(modelData).length * 6 + 18)
+                        height: 22
+                        fillColor: theme.surfaceHi
+                        strokeColor: theme.borderSoft
+                        strokeWidth: 1
+                        cut: 4
+                        step: 2
+
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            verticalAlignment: Text.AlignVCenter
+                            text: modelData
+                            color: theme.textSoft
+                            font.family: theme.fontMono
+                            font.pixelSize: 10
+                            elide: Text.ElideMiddle
+                        }
+                    }
                 }
             }
         }
@@ -112,136 +108,44 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
+
         Text {
             text: "Результаты"
-            color: theme.text
+            color: theme.cream
+            font.family: theme.fontUi
             font.pixelSize: 14
             font.weight: Font.DemiBold
         }
         Text {
             text: root.results.length + " мод."
-            color: theme.textDim
-            font.pixelSize: 12
-        }
-        Text {
-            visible: root.selectedResult !== null
-            text: "нажмите на строку ещё раз, чтобы скрыть детали"
-            color: theme.textDim
+            color: theme.muted
+            font.family: theme.fontBody
             font.pixelSize: 11
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideRight
-            Layout.fillWidth: true
         }
+        Item { Layout.fillWidth: true }
     }
 
-    ListView {
-        id: resultsList
+    ResultsTable {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.minimumHeight: 90
-        clip: true
-        spacing: 6
-        bottomMargin: 4
-        boundsBehavior: Flickable.StopAtBounds
-        model: root.results
-        ScrollBar.vertical: ScrollBar {
-            id: detailScroll
-            policy: ScrollBar.AsNeeded
-            contentItem: Rectangle {
-                implicitWidth: 6
-                radius: 3
-                color: theme.borderStrong
-                visible: detailScroll.size < 1.0
-            }
-        }
-
-        delegate: Item {
-            id: delegateItem
-            required property var modelData
-            required property int index
-
-            readonly property bool showHeader: root.showHeaderFor(index)
-            readonly property string key: root.rowKey(modelData)
-
-            width: ListView.view.width
-            height: col.implicitHeight
-
-            Column {
-                id: col
-                width: parent.width
-                spacing: 6
-
-                Item {
-                    width: parent.width
-                    height: delegateItem.showHeader ? providerLabel.implicitHeight + 8 : 0
-                    visible: delegateItem.showHeader
-
-                    RowLayout {
-                        id: providerLabel
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        spacing: 8
-
-                        Rectangle {
-                            Layout.preferredWidth: 6
-                            Layout.preferredHeight: 6
-                            radius: 3
-                            color: theme.accent
-                        }
-                        Text {
-                            text: delegateItem.modelData.provider || "—"
-                            color: theme.textMuted
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
-
-                ModelRow {
-                    width: parent.width
-                    result: delegateItem.modelData
-                    maxTps: root.maxTps
-                    selected: root.selectedKey === delegateItem.key
-                    onActivated: root.selectedKey = root.selectedKey === delegateItem.key ? "" : delegateItem.key
-                }
-            }
-        }
+        Layout.minimumHeight: 100
+        results: root.results
+        maxTps: root.maxTps
+        emptyTitle: "Нет результатов"
+        emptyText: "В этом запуске нет сохранённых результатов."
     }
 
-    ResultDetail {
+    BarChart {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(190, implicitHeight)
-        result: root.selectedResult
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 156
-        Layout.fillHeight: false
-        spacing: 12
-
-        BarChart {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            title: "Скорость (TPS)"
-            unit: " tok/s"
-            decimals: 1
-            items: root.tpsItems
-            emptyText: "Нет данных TPS"
-        }
-
-        BarChart {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            title: "Время до первого токена"
-            unit: " мс"
-            decimals: 0
-            items: root.ttftItems
-            barColor: theme.running
-            emptyText: "Нет данных TTFT"
-        }
+        Layout.preferredHeight: 160
+        title: root.chartMode === "tps" ? "TPS по моделям" : "TTFT по моделям"
+        unit: root.chartMode === "tps" ? " tok/s" : " мс"
+        decimals: root.chartMode === "tps" ? 1 : 0
+        items: root.chartMode === "tps" ? root.tpsItems : root.ttftItems
+        barColor: theme.cream
+        modes: ["TPS", "TTFT"]
+        modeIndex: root.chartMode === "tps" ? 0 : 1
+        onModeSelected: function(index) { root.chartMode = index === 0 ? "tps" : "ttft" }
+        emptyText: "Нет завершённых моделей"
     }
 }

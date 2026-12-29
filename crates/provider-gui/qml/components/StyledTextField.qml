@@ -5,25 +5,30 @@ TextField {
     id: control
     property bool invalid: false
 
-    implicitHeight: 38
-    leftPadding: 12
-    rightPadding: 12
+    implicitHeight: 34
+    leftPadding: 10
+    rightPadding: 10
     color: theme.text
-    selectionColor: theme.accent
-    selectedTextColor: "#ffffff"
+    placeholderTextColor: theme.dim
+    selectionColor: theme.roseDim
+    selectedTextColor: theme.text
+    font.family: theme.fontBody
     font.pixelSize: 13
     selectByMouse: true
     hoverEnabled: true
+    verticalAlignment: TextInput.AlignVCenter
 
-    background: Rectangle {
-        radius: theme.radiusSm + 2
-        color: control.invalid ? Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.08) : theme.surfaceAlt
-        border.width: 1
-        border.color: control.invalid ? theme.error
-            : control.activeFocus ? theme.accent
-            : control.hovered ? theme.borderStrong
-            : theme.border
-        Behavior on border.color { ColorAnimation { duration: theme.durFast } }
-        Behavior on color { ColorAnimation { duration: theme.durFast } }
+    background: PixelRect {
+        anchors.fill: parent
+        fillColor: control.invalid ? theme.alpha(theme.error, 0.08) : theme.surfaceHi
+        strokeColor: control.invalid ? theme.error
+            : control.activeFocus ? theme.rose
+            : control.hovered ? theme.border
+            : theme.borderSoft
+        strokeWidth: 1
+        cut: 6
+        step: 3
+        Behavior on strokeColor { ColorAnimation { duration: theme.durFast } }
+        Behavior on fillColor { ColorAnimation { duration: theme.durFast } }
     }
 }
