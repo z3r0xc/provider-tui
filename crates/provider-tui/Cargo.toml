@@ -1,0 +1,23 @@
+[package]
+name = "provider-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fullscreen health checker for OpenAI-compatible providers"
+
+[[bin]]
+name = "provider-tui"
+path = "src/main.rs"
+
+[lib]
+name = "provider_tui"
+path = "src/lib.rs"
+
+[dependencies]
+provider-core.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+dirs.workspace = true
+futures-util.workspace = true
+ratatui.workspace = true
+tokio.workspace = true

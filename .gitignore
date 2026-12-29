@@ -2,5 +2,7 @@
 /.metrics/
 /.belief_map.sexp
 /lcov.info
+/.codegraph/
+.qmlls.ini
 /venv/
 *.egg-info/
