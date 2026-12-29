@@ -1,5 +1,6 @@
 param(
-    [string]$QtDir = "C:/Qt/6.10.3/msvc2022_64"
+    [string]$QtDir = "C:/Qt/6.10.3/msvc2022_64",
+    [string]$IsccPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -63,3 +64,36 @@ if (Test-Path $zip) {
 Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip -Force
 
 Write-Host "Created $zip"
+
+function Find-Iscc {
+    param([string]$Explicit)
+    if ($Explicit) {
+        if (-not (Test-Path $Explicit)) { throw "ISCC not found: $Explicit" }
+        return (Resolve-Path $Explicit).Path
+    }
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs/Inno Setup 6/ISCC.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6/ISCC.exe"),
+        (Join-Path $env:ProgramFiles "Inno Setup 6/ISCC.exe")
+    )
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) { return $candidate }
+    }
+    $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+$iscc = Find-Iscc $IsccPath
+if ($iscc) {
+    $iss = Join-Path $root "scripts/provider-tui.iss"
+    $setup = Join-Path $root "dist/provider-tui-setup-v$version-windows-x64.exe"
+    if (Test-Path $setup) {
+        Remove-Item -Path $setup -Force
+    }
+    & $iscc "/DAppVersion=$version" $iss
+    if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+    Write-Host "Created $setup"
+} else {
+    Write-Warning "Inno Setup 6 (ISCC.exe) not found; skipping installer. Install Inno Setup 6 or pass -IsccPath."
+}

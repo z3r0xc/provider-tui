@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2024%20edition-orange?style=flat-square&logo=rust&logoColor=white)](https://doc.rust-lang.org/edition-guide/rust-2024/)
 [![Qt](https://img.shields.io/badge/Qt-6.10-41CD52?style=flat-square&logo=qt&logoColor=white)](https://www.qt.io/)
-[![Version](https://img.shields.io/badge/release-v0.2.0-brightgreen?style=flat-square)](https://github.com/z3r0xc/provider-tui/releases/latest)
+[![Version](https://img.shields.io/badge/release-v0.2.1-brightgreen?style=flat-square)](https://github.com/z3r0xc/provider-tui/releases/latest)
 
 [English](README.md) | **Русский**
 
@@ -85,11 +85,12 @@ Provider TUI проверяет доступность и скорость лю�
 
 ### Windows (готовый релиз)
 
-1. Скачайте `provider-gui-v0.2.0-windows-x64.zip` со страницы [последнего релиза](https://github.com/z3r0xc/provider-tui/releases/latest).
-2. Распакуйте архив в любую папку.
-3. Запустите `provider-gui.exe`.
+1. Скачайте `provider-tui-setup-v0.2.1-windows-x64.exe` со страницы [последнего релиза](https://github.com/z3r0xc/provider-tui/releases/latest) и запустите установщик.
+2. Пройдите мастер установки. Приложение ставится для текущего пользователя в `%LOCALAPPDATA%\Programs\Provider TUI` без прав администратора и создаёт ярлык в меню «Пуск» (ярлык на рабочем столе — по желанию).
+3. Запустите **Provider TUI** из меню «Пуск». Удаление — через «Параметры Windows → Приложения» (установщик создаёт штатный деинсталлятор).
+4. Портативный вариант: скачайте `provider-gui-v0.2.1-windows-x64.zip`, распакуйте в любую папку и запустите `provider-gui.exe`.
 
-Qt и консольное окно не нужны — библиотеки Qt, QML-модули и рантайм MSVC уже включены в архив.
+Qt и консольное окно не нужны — библиотеки Qt, QML-модули и рантайм MSVC уже включены и в установщик, и в архив.
 
 ### CLI (TUI)
 
@@ -123,7 +124,7 @@ $env:PATH = "C:\Qt\6.10.3\msvc2022_64\bin;" + $env:PATH
 .\target\debug\provider-gui.exe
 ```
 
-`scripts/build-release.ps1` собирает каталог релиза (exe + рантайм Qt, развёрнутый `windeployqt --release --compiler-runtime`, с DLL рантайма MSVC и `opengl32sw.dll`) и упаковывает `dist/provider-gui-v0.2.0-windows-x64.zip`. В exe встроены PE-иконка и `VERSIONINFO` (генерируются из `app.rc` / `build.rs`). `.github/workflows/ci.yml` запускает тесты, clippy и релизную сборку; `.github/workflows/release.yml` срабатывает на теги `v*`, собирает zip и прикрепляет его к GitHub-релизу с описанием из `CHANGELOG.md`.
+`scripts/build-release.ps1` собирает каталог релиза (exe + рантайм Qt, развёрнутый `windeployqt --release --compiler-runtime`, с DLL рантайма MSVC и `opengl32sw.dll`), упаковывает `dist/provider-gui-v0.2.1-windows-x64.zip` и, если найден Inno Setup 6 (`ISCC.exe`) или передан `-IsccPath`, компилирует `scripts/provider-tui.iss` в `dist/provider-tui-setup-v0.2.1-windows-x64.exe`. В exe встроены PE-иконка и `VERSIONINFO` (генерируются из `app.rc` / `build.rs`). `.github/workflows/ci.yml` запускает тесты, clippy и релизную сборку; `.github/workflows/release.yml` срабатывает на теги `v*`, собирает zip и установщик и прикрепляет оба файла к GitHub-релизу с описанием из `CHANGELOG.md`.
 
 ### Тесты
 
@@ -215,7 +216,8 @@ provider-tui/
 │       ├── assets/             icon.ico, icon.svg, icons/*.svg
 │       └── app.rc              PE-иконка и VERSIONINFO
 ├── scripts/
-│   └── build-release.ps1       упаковка релиза Windows
+│   ├── build-release.ps1       упаковка релиза Windows
+│   └── provider-tui.iss        скрипт установщика Inno Setup
 ├── .github/workflows/          ci.yml, release.yml
 └── docs/
     ├── DESIGN.md               дизайн-система GUI

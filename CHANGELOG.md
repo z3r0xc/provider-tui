@@ -5,7 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.2.0 - 2026-12-29
+## [0.2.1] - 2026-12-29
+
+### Added
+- Windows setup installer `provider-tui-setup-v0.2.1-windows-x64.exe` (Inno Setup 6): per-user installation into `%LOCALAPPDATA%\Programs\Provider TUI` without administrator rights, Start Menu shortcut, optional desktop shortcut, post-install launch and a standard uninstaller available in «Приложения и возможности».
+- `scripts/provider-tui.iss` installer script; `scripts/build-release.ps1` finds Inno Setup (`ISCC.exe`) automatically or accepts `-IsccPath` and builds the setup next to the portable zip.
+- Release workflow installs Inno Setup and attaches both the portable zip and the setup installer to GitHub releases and workflow artifacts.
+
+### Changed
+- Portable archive is unchanged and remains available as an alternative to the installer.
+
+## [0.2.0] - 2026-12-29
 
 ### Added
 - Core library (`provider-core`) for OpenAI-compatible provider config storage, health checks, model listing, history and settings.
@@ -27,8 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Storage format changed versus 0.1.0: the three plaintext JSON/JSONL files and per-provider keyring entries are replaced by the single encrypted SQLite database; `PROVIDER_TUI_CONFIG`, `PROVIDER_TUI_SETTINGS` and `PROVIDER_TUI_HISTORY` are no longer active overrides (legacy import sources only), and CLI `--config` now points to the database path (`--providers-file` kept as an alias).
 - History exports (JSON/CSV) remain explicit user-chosen files; runs are stored in the encrypted database instead of a JSONL file.
 
-## 0.1.0 - 2026-11-08
+## [0.1.0] - 2026-11-08
 
 ### Added
 - Initial internal baseline: provider configuration storage and native Rust provider dashboard.
+
+[0.2.1]: https://github.com/z3r0xc/provider-tui/releases/tag/v0.2.1
+[0.2.0]: https://github.com/z3r0xc/provider-tui/releases/tag/v0.2.0
+[0.1.0]: https://github.com/z3r0xc/provider-tui/releases/tag/v0.1.0
 

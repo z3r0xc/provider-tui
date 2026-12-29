@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2024%20edition-orange?style=flat-square&logo=rust&logoColor=white)](https://doc.rust-lang.org/edition-guide/rust-2024/)
 [![Qt](https://img.shields.io/badge/Qt-6.10-41CD52?style=flat-square&logo=qt&logoColor=white)](https://www.qt.io/)
-[![Version](https://img.shields.io/badge/release-v0.2.0-brightgreen?style=flat-square)](https://github.com/z3r0xc/provider-tui/releases/latest)
+[![Version](https://img.shields.io/badge/release-v0.2.1-brightgreen?style=flat-square)](https://github.com/z3r0xc/provider-tui/releases/latest)
 
 **English** | [Русский](README.ru.md)
 
@@ -85,11 +85,12 @@ The desktop GUI (`provider-gui`) and the release archive are **Windows x64 only*
 
 ### Windows (release build)
 
-1. Download `provider-gui-v0.2.0-windows-x64.zip` from the [latest release](https://github.com/z3r0xc/provider-tui/releases/latest).
-2. Unzip it anywhere.
-3. Run `provider-gui.exe`.
+1. Download `provider-tui-setup-v0.2.1-windows-x64.exe` from the [latest release](https://github.com/z3r0xc/provider-tui/releases/latest) and run it.
+2. Follow the wizard. The app installs per-user into `%LOCALAPPDATA%\Programs\Provider TUI` without administrator rights and creates a Start Menu shortcut (desktop shortcut is optional).
+3. Launch **Provider TUI** from the Start Menu. To remove it, uninstall **Provider TUI** via Windows Settings → Apps.
+4. Portable alternative: download `provider-gui-v0.2.1-windows-x64.zip`, unzip it anywhere and run `provider-gui.exe`.
 
-No Qt installation and no console window are needed — Qt libraries, QML modules and the MSVC runtime are bundled.
+No Qt installation and no console window are needed — Qt libraries, QML modules and the MSVC runtime are bundled in both the installer and the archive.
 
 ### CLI (TUI)
 
@@ -123,7 +124,7 @@ $env:PATH = "C:\Qt\6.10.3\msvc2022_64\bin;" + $env:PATH
 .\target\debug\provider-gui.exe
 ```
 
-`scripts/build-release.ps1` builds the release directory (exe + Qt runtime deployed by `windeployqt --release --compiler-runtime`, with VC runtime DLLs and `opengl32sw.dll`) and packs `dist/provider-gui-v0.2.0-windows-x64.zip`. The exe embeds the PE icon and `VERSIONINFO` (generated from `app.rc` / `build.rs`). `.github/workflows/ci.yml` runs tests, clippy and a release build; `.github/workflows/release.yml` runs on `v*` tags, builds the zip and attaches it to the GitHub release with notes taken from `CHANGELOG.md`.
+`scripts/build-release.ps1` builds the release directory (exe + Qt runtime deployed by `windeployqt --release --compiler-runtime`, with VC runtime DLLs and `opengl32sw.dll`), packs `dist/provider-gui-v0.2.1-windows-x64.zip` and, when Inno Setup 6 (`ISCC.exe`) is found (or passed via `-IsccPath`), compiles `scripts/provider-tui.iss` into `dist/provider-tui-setup-v0.2.1-windows-x64.exe`. The exe embeds the PE icon and `VERSIONINFO` (generated from `app.rc` / `build.rs`). `.github/workflows/ci.yml` runs tests, clippy and a release build; `.github/workflows/release.yml` runs on `v*` tags, builds the zip and installer and attaches both to the GitHub release with notes taken from `CHANGELOG.md`.
 
 ### Tests
 
@@ -215,7 +216,8 @@ provider-tui/
 │       ├── assets/             icon.ico, icon.svg, icons/*.svg
 │       └── app.rc              PE icon + VERSIONINFO
 ├── scripts/
-│   └── build-release.ps1       Windows release packaging
+│   ├── build-release.ps1       Windows release packaging
+│   └── provider-tui.iss        Inno Setup installer script
 ├── .github/workflows/          ci.yml, release.yml
 └── docs/
     ├── DESIGN.md               GUI design system
