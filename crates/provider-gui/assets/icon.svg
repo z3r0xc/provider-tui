@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">Provider TUI</title>
+  <defs>
+    <path id="server" fill-rule="evenodd" d="M24 0H388V22H416V134H388V156H24V134H0V22H24ZM54 48H116V110H54ZM152 58H362V100H152Z"/>
+  </defs>
+  <!-- Stepped, opaque black icon tile; the outside remains transparent. -->
+  <path fill="#000000" d="M128 24H896V48H928V80H960V112H1000V912H960V944H928V976H896V1000H128V976H96V944H64V912H24V112H64V80H96V48H128Z"/>
+  <!-- A single shared provider bus. -->
+  <path fill="#C58B9B" d="M572 392H744V332H780V428H714V814H572V776H678V622H572V584H678V428H572Z"/>
+  <!-- Three identical server blocks. -->
+  <g fill="#F1E9E1">
+    <use href="#server" x="160" y="332"/>
+    <use href="#server" x="160" y="524"/>
+    <use href="#server" x="160" y="716"/>
+    <!-- Successful verification. -->
+    <path d="M702 232L736 198L778 240L868 150L902 184L778 308Z"/>
+  </g>
+</svg>

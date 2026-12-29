@@ -122,7 +122,7 @@ use cxx_qt_lib::QUrl;
 use cxx_qt_lib::QVariant;
 use cxx_qt_lib::{QList, QMap, QMapPair_QString_QVariant};
 use provider_core::{
-    config::{Provider, expand_home},
+    config::{Provider, expand_home, read_providers},
     history::{
         HistoryRecord, append_record, default_history_path, export_csv, export_json, load_history,
         now_ms, remove_record,
@@ -159,6 +159,13 @@ fn default_config_path() -> PathBuf {
 
 fn usize_index(index: i32, len: usize) -> Option<usize> {
     usize::try_from(index).ok().filter(|index| *index < len)
+}
+
+/// True when no API key is stored in the plaintext config file, i.e. keys live in the OS keyring.
+fn keyring_active(path: &std::path::Path) -> bool {
+    read_providers(path)
+        .map(|providers| providers.iter().all(|provider| provider.api_key.is_empty()))
+        .unwrap_or(false)
 }
 
 fn json_to_qvariant(value: &Value) -> QVariant {
@@ -360,6 +367,15 @@ impl qobject::Backend {
         }
     }
 
+    fn refresh_keyring_mode(mut self: Pin<&mut Self>) {
+        let active = {
+            let this = self.as_ref();
+            let rust = this.rust();
+            keyring_active(rust.store.path())
+        };
+        self.as_mut().set_keyring_mode(active);
+    }
+
     fn finish_run(mut self: Pin<&mut Self>) {
         let status_message = {
             let mut rust = self.as_mut().rust_mut();
@@ -391,8 +407,6 @@ impl qobject::Backend {
                 rust.history_records.push(record);
                 convert::sort_history_desc(&mut rust.history_records);
             }
-            rust.running = false;
-            rust.finished = true;
             match history_error {
                 Some(error) => format!(
                     "Проверка завершена: {total} моделей, ошибок {errors}; история не сохранена: {error}"
@@ -456,6 +470,7 @@ impl qobject::Backend {
         self.as_mut().set_settings(to_variant_map(&settings_value));
         self.as_mut().set_history(to_variant_list(&history_value));
         self.as_mut().set_providers_view();
+        self.as_mut().refresh_keyring_mode();
         self.as_mut().set_error_message(QString::from(""));
         true
     }
@@ -496,6 +511,7 @@ impl qobject::Backend {
                     rust.selected.push(true);
                 }
                 self.as_mut().set_providers_view();
+                self.as_mut().refresh_keyring_mode();
                 self.as_mut().succeed("Провайдер добавлен")
             }
             Err(error) => self.as_mut().fail(error.to_string()),
@@ -545,6 +561,7 @@ impl qobject::Backend {
             Ok(()) => {
                 self.as_mut().rust_mut().providers_data[index] = provider;
                 self.as_mut().set_providers_view();
+                self.as_mut().refresh_keyring_mode();
                 self.as_mut().succeed("Провайдер обновлён")
             }
             Err(error) => self.as_mut().fail(error.to_string()),
@@ -576,6 +593,7 @@ impl qobject::Backend {
                     }
                 }
                 self.as_mut().set_providers_view();
+                self.as_mut().refresh_keyring_mode();
                 self.as_mut().succeed("Провайдер удалён")
             }
             Err(error) => self.as_mut().fail(error.to_string()),
@@ -667,9 +685,6 @@ impl qobject::Backend {
             let rx = rust.run.start(&handle, &selected_providers, options.clone());
             rust.run_options = Some(options);
             rust.run_started_ms = now_ms();
-            rust.running = true;
-            rust.finished = false;
-            rust.elapsed_ms = 0.0;
             let active = Arc::new(AtomicBool::new(true));
             let previous = std::mem::replace(&mut rust.run_active, active);
             previous.store(false, Ordering::Relaxed);
@@ -749,8 +764,6 @@ impl qobject::Backend {
             let was_running = rust.running;
             rust.run.cancel();
             rust.run_active.store(false, Ordering::Relaxed);
-            rust.running = false;
-            rust.finished = false;
             was_running
         };
         self.as_mut().sync_run_view();
@@ -858,6 +871,7 @@ impl qobject::Backend {
                     rust.providers_data = providers;
                 }
                 self.as_mut().set_providers_view();
+                self.as_mut().refresh_keyring_mode();
                 self.as_mut().set_error_message(QString::from(""));
                 self.as_mut().set_status_message(QString::from(format!(
                     "Ключи перенесены в хранилище ОС: {migrated}"
@@ -869,5 +883,57 @@ impl qobject::Backend {
                 0
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keyring_active;
+    use provider_core::config::{Provider, write_providers};
+    use std::path::PathBuf;
+
+    fn temp_path(tag: &str) -> PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("provider-gui-test-{tag}-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        path
+    }
+
+    fn provider(api_key: &str) -> Provider {
+        Provider {
+            name: "test".into(),
+            base_url: "https://example.com/v1".into(),
+            api_key: api_key.into(),
+        }
+    }
+
+    #[test]
+    fn missing_config_counts_as_keyring() {
+        let path = temp_path("missing");
+        assert!(keyring_active(&path));
+    }
+
+    #[test]
+    fn plaintext_key_means_keyring_inactive() {
+        let path = temp_path("plain");
+        write_providers(&path, &[provider("secret-key")]).unwrap();
+        assert!(!keyring_active(&path));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn cleared_keys_mean_keyring_active() {
+        let path = temp_path("keyring");
+        write_providers(&path, &[provider("")]).unwrap();
+        assert!(keyring_active(&path));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn corrupt_config_is_not_reported_as_keyring() {
+        let path = temp_path("corrupt");
+        std::fs::write(&path, "not json").unwrap();
+        assert!(!keyring_active(&path));
+        let _ = std::fs::remove_file(&path);
     }
 }

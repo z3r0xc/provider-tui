@@ -7,13 +7,12 @@ Item {
     id: page
 
     property string selectedKey: ""
-    property bool attemptedSave: false
-    property bool attemptedRun: false
+    property bool showError: false
     property string chartMode: "tps"   // tps | ttft
 
     readonly property var results: backend.results
     readonly property var summary: backend.summary
-    readonly property string errorText: (attemptedSave || attemptedRun) ? backend.errorMessage : ""
+    readonly property string errorText: showError ? backend.errorMessage : ""
     readonly property real progress: backend.totalCount > 0
         ? (backend.doneCount + backend.errorCount) / backend.totalCount
         : 0
@@ -61,7 +60,12 @@ Item {
         return index === 0 || arr[index - 1].provider !== arr[index].provider
     }
 
+    function clearError() {
+        showError = false
+    }
+
     function saveForm() {
+        showError = false
         var mt = parseInt(maxTokensField.text, 10)
         var cc = parseInt(concurrencyField.text, 10)
         var to = parseFloat(String(timeoutField.text).replace(",", "."))
@@ -72,16 +76,17 @@ Item {
         if (!isFinite(to))
             to = 0
         var ok = backend.saveSettings(filtersField.text, promptField.text, mt, cc, to)
-        attemptedSave = !ok
+        if (!ok)
+            showError = true
         return ok
     }
 
     function runCheck() {
-        attemptedRun = false
+        clearError()
         if (!saveForm())
             return
         if (!backend.startRun())
-            attemptedRun = true
+            showError = true
     }
 
     Component.onCompleted: {
@@ -91,6 +96,12 @@ Item {
         maxTokensField.text = String(s.maxTokens || 128)
         concurrencyField.text = String(s.concurrency || 3)
         timeoutField.text = String(s.timeoutSecs || 120)
+    }
+
+    Connections {
+        target: backend
+        function onRunningChanged() { page.clearError() }
+        function onFinishedChanged() { page.clearError() }
     }
 
     ColumnLayout {
@@ -242,7 +253,10 @@ Item {
                         variant: "danger"
                         enabled: backend.running
                         Layout.alignment: Qt.AlignBottom
-                        onClicked: backend.cancelRun()
+                        onClicked: {
+                            page.clearError()
+                            backend.cancelRun()
+                        }
                     }
                 }
 
@@ -324,72 +338,73 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 320
                 Layout.fillHeight: true
                 spacing: 8
 
                 // Per-provider summary cards
-                Flickable {
+                Flow {
+                    id: summaryFlow
+                    readonly property int columns: Math.max(1, Math.min(page.summary.length, Math.floor(width / 240)))
                     Layout.fillWidth: true
-                    Layout.preferredHeight: page.summary.length > 0 ? 54 : 0
+                    Layout.preferredHeight: implicitHeight
                     visible: page.summary.length > 0
-                    contentWidth: summaryRow.implicitWidth
-                    contentHeight: height
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    flickableDirection: Flickable.HorizontalFlick
+                    spacing: 8
 
-                    RowLayout {
-                        id: summaryRow
-                        height: parent.height
-                        spacing: 8
+                    Repeater {
+                        model: page.summary
+                        Rectangle {
+                            required property var modelData
 
-                        Repeater {
-                            model: page.summary
-                            Rectangle {
-                                required property var modelData
+                            width: Math.floor((summaryFlow.width - (summaryFlow.columns - 1) * summaryFlow.spacing) / summaryFlow.columns)
+                            height: 50
+                            radius: theme.radiusMd
+                            color: theme.surface
+                            border.width: 1
+                            border.color: theme.border
 
-                                Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: sumCol.implicitWidth + 24
-                                implicitHeight: 50
-                                radius: theme.radiusMd
-                                color: theme.surface
-                                border.width: 1
-                                border.color: theme.border
+                            ColumnLayout {
+                                id: sumCol
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                spacing: 2
 
-                                ColumnLayout {
-                                    id: sumCol
-                                    anchors.centerIn: parent
-                                    spacing: 2
-
-                                    RowLayout {
-                                        spacing: 8
-                                        Text {
-                                            text: modelData.name
-                                            color: theme.text
-                                            font.pixelSize: 12
-                                            font.weight: Font.DemiBold
-                                        }
-                                        Text {
-                                            text: modelData.done + "/" + modelData.total + " готово"
-                                            color: theme.textMuted
-                                            font.pixelSize: 11
-                                        }
-                                        Text {
-                                            visible: modelData.errors > 0
-                                            text: "ошибок " + modelData.errors
-                                            color: theme.error
-                                            font.pixelSize: 11
-                                        }
-                                    }
-
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
                                     Text {
-                                        text: "ср. TPS " + theme.fmtTps(modelData.avgTps)
-                                            + (modelData.bestModel && modelData.bestModel.length > 0
-                                                ? " · лучшая: " + modelData.bestModel + " (" + theme.fmtTps(modelData.bestTps) + ")"
-                                                : "")
-                                        color: theme.textDim
+                                        text: modelData.name
+                                        color: theme.text
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    Text {
+                                        text: modelData.done + "/" + modelData.total + " готово"
+                                        color: theme.textMuted
                                         font.pixelSize: 11
                                     }
+                                    Text {
+                                        visible: modelData.errors > 0
+                                        text: "ошибок " + modelData.errors
+                                        color: theme.error
+                                        font.pixelSize: 11
+                                    }
+                                }
+
+                                Text {
+                                    text: "ср. TPS " + theme.fmtTps(modelData.avgTps)
+                                        + (modelData.bestModel && modelData.bestModel.length > 0
+                                            ? " · лучшая: " + modelData.bestModel + " (" + theme.fmtTps(modelData.bestTps) + ")"
+                                            : "")
+                                    color: theme.textDim
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
                                 }
                             }
                         }
@@ -433,11 +448,13 @@ Item {
                         model: page.results
 
                         ScrollBar.vertical: ScrollBar {
+                            id: resultsScroll
                             policy: ScrollBar.AsNeeded
                             contentItem: Rectangle {
                                 implicitWidth: 6
                                 radius: 3
                                 color: theme.borderStrong
+                                visible: resultsScroll.size < 1.0
                             }
                         }
 
@@ -509,6 +526,7 @@ Item {
 
                     ColumnLayout {
                         anchors.centerIn: parent
+                        width: Math.max(0, Math.min(parent.width - 32, 420))
                         visible: page.results.length === 0
                         spacing: 6
 
@@ -517,7 +535,9 @@ Item {
                             color: theme.textMuted
                             font.pixelSize: 14
                             font.weight: Font.DemiBold
-                            Layout.alignment: Qt.AlignHCenter
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
                         }
                         Text {
                             text: backend.running
@@ -525,19 +545,25 @@ Item {
                                 : "Выберите провайдеров на вкладке «Провайдеры» и нажмите «Запустить»."
                             color: theme.textDim
                             font.pixelSize: 12
-                            Layout.alignment: Qt.AlignHCenter
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
                         }
                     }
                 }
             }
 
             ColumnLayout {
-                Layout.preferredWidth: 330
+                Layout.fillWidth: false
+                Layout.minimumWidth: 300
+                Layout.preferredWidth: 340
+                Layout.maximumWidth: 360
                 Layout.fillHeight: true
                 spacing: 8
 
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: false
                     spacing: 6
 
                     Text {

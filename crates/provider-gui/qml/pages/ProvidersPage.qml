@@ -133,11 +133,13 @@ Item {
             model: page.providers
 
             ScrollBar.vertical: ScrollBar {
+                id: providerScroll
                 policy: ScrollBar.AsNeeded
                 contentItem: Rectangle {
                     implicitWidth: 6
                     radius: 3
                     color: theme.borderStrong
+                    visible: providerScroll.size < 1.0
                 }
             }
 

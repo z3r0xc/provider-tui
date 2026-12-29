@@ -43,11 +43,13 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
 
         ScrollBar.vertical: ScrollBar {
+            id: settingsScroll
             policy: ScrollBar.AsNeeded
             contentItem: Rectangle {
                 implicitWidth: 6
                 radius: 3
                 color: theme.borderStrong
+                visible: settingsScroll.size < 1.0
             }
         }
 

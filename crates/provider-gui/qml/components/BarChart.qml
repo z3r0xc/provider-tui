@@ -36,13 +36,16 @@ GlassCard {
                 color: theme.text
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
-                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 elide: Text.ElideRight
+                Layout.fillWidth: true
             }
             Text {
                 text: root.items.length > 0 ? (root.items.length + " мод.") : ""
                 color: theme.textDim
                 font.pixelSize: 11
+                Layout.alignment: Qt.AlignTop
             }
         }
 

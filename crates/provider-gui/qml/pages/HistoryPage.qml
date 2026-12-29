@@ -119,11 +119,13 @@ Item {
                         model: page.history
 
                         ScrollBar.vertical: ScrollBar {
+                            id: historyScroll
                             policy: ScrollBar.AsNeeded
                             contentItem: Rectangle {
                                 implicitWidth: 6
                                 radius: 3
                                 color: theme.borderStrong
+                                visible: historyScroll.size < 1.0
                             }
                         }
 
@@ -253,15 +255,15 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: headCol.implicitHeight + 38
 
-                        RowLayout {
+                        ColumnLayout {
                             id: headCol
                             anchors.fill: parent
                             anchors.margins: 11
-                            spacing: 12
+                            spacing: 8
 
-                            ColumnLayout {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 3
+                                spacing: 12
 
                                 Text {
                                     text: page.selectedRecord ? theme.fmtDateTime(page.selectedRecord.startedAtMs) : ""
@@ -271,6 +273,25 @@ Item {
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
+
+                                AppButton {
+                                    text: "Экспорт JSON"
+                                    variant: "secondary"
+                                    small: true
+                                    onClicked: root.requestExport(page.selectedId, "json")
+                                }
+                                AppButton {
+                                    text: "Экспорт CSV"
+                                    variant: "secondary"
+                                    small: true
+                                    onClicked: root.requestExport(page.selectedId, "csv")
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+
                                 Text {
                                     text: page.selectedRecord
                                         ? ("Длительность: " + theme.fmtDuration(page.selectedRecord.durationMs)
@@ -279,28 +300,15 @@ Item {
                                         : ""
                                     color: theme.textMuted
                                     font.pixelSize: 12
-                                    elide: Text.ElideRight
+                                    wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
                                 }
-                            }
-
-                            AppButton {
-                                text: "Экспорт JSON"
-                                variant: "secondary"
-                                small: true
-                                onClicked: root.requestExport(page.selectedId, "json")
-                            }
-                            AppButton {
-                                text: "Экспорт CSV"
-                                variant: "secondary"
-                                small: true
-                                onClicked: root.requestExport(page.selectedId, "csv")
-                            }
-                            AppButton {
-                                text: "Удалить"
-                                variant: "danger"
-                                small: true
-                                onClicked: page.askDelete(page.selectedRecord.id, page.selectedRecord.startedAtMs)
+                                AppButton {
+                                    text: "Удалить"
+                                    variant: "danger"
+                                    small: true
+                                    onClicked: page.askDelete(page.selectedRecord.id, page.selectedRecord.startedAtMs)
+                                }
                             }
                         }
                     }

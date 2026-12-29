@@ -123,12 +123,14 @@ ColumnLayout {
             color: theme.textDim
             font.pixelSize: 12
         }
-        Item { Layout.fillWidth: true }
         Text {
             visible: root.selectedResult !== null
             text: "нажмите на строку ещё раз, чтобы скрыть детали"
             color: theme.textDim
             font.pixelSize: 11
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+            Layout.fillWidth: true
         }
     }
 
@@ -139,14 +141,17 @@ ColumnLayout {
         Layout.minimumHeight: 90
         clip: true
         spacing: 6
+        bottomMargin: 4
         boundsBehavior: Flickable.StopAtBounds
         model: root.results
         ScrollBar.vertical: ScrollBar {
+            id: detailScroll
             policy: ScrollBar.AsNeeded
             contentItem: Rectangle {
                 implicitWidth: 6
                 radius: 3
                 color: theme.borderStrong
+                visible: detailScroll.size < 1.0
             }
         }
 
@@ -215,6 +220,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 156
+        Layout.fillHeight: false
         spacing: 12
 
         BarChart {
@@ -230,7 +236,7 @@ ColumnLayout {
         BarChart {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            title: "Время до первого токена (TTFT)"
+            title: "Время до первого токена"
             unit: " мс"
             decimals: 0
             items: root.ttftItems
