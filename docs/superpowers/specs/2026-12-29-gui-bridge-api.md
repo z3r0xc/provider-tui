@@ -13,6 +13,11 @@
 
 `build.rs` рекурсивно собирает все `qml/**/*.qml` в `QmlModule::new("ProviderTui").version(1, 0)` (через `QmlModule::qml_file` для каждого файла или `qml_directory`, как позволяет API 0.10), плюс `files(["src/bridge.rs"])`. Новые QML-файлы не требуют правок `build.rs`.
 
+## Ресурсы и иконка окна
+
+- `build.rs` кладёт `assets/icons/*.svg` (алиасы `icons/<name>.svg`) и `assets/icon.svg`, `assets/icon.ico` в qrc с префиксом `/qt/qml/ProviderTui/assets`; в QML: `qrc:/qt/qml/ProviderTui/assets/icons/<name>.svg`, `qrc:/qt/qml/ProviderTui/assets/icon.svg`, `qrc:/qt/qml/ProviderTui/assets/icon.ico`. Подключён Qt-модуль `Svg` (загрузка SVG через `Image`).
+- Иконка окна/панели задач: `main.rs` после создания `QGuiApplication` вызывает C-функцию `provider_tui_set_window_icon` из `src/window_icon.cpp` (компилируется `CxxQtBuilder::cpp_file`), которая делает `QGuiApplication::setWindowIcon(QIcon(":/qt/qml/ProviderTui/assets/icon.ico"))` — в cxx-qt-lib 0.10 обёртки `QIcon`/`setWindowIcon` нет.
+
 ## QML-тип
 
 `Backend { id: backend }` — единственный QObject моста (`#[qobject] #[qml_element]`). Все свойства только читаются из QML (read-only для QML не требуется — QML их не пишет).
@@ -21,7 +26,7 @@
 
 | Свойство | Тип QML | Значение |
 |---|---|---|
-| `providers` | array<object> | `{ name: string, baseUrl: string, maskedKey: string, selected: bool }` |
+| `providers` | array<object> | `{ name: string, baseUrl: string, maskedKey: string, selected: bool, brand: string }` — `brand` = стем иконки `assets/icons/<brand>.svg` по хосту/порту `baseUrl` (`brand_for_url`): `openai`, `anthropic`, `google`, `googlegemini`, `meta`, `mistralai`, `groq`, `ollama`, `huggingface`, `deepseek`, `xai`, `qwen`, `kimi`, `zhipu`, `openrouter`, иначе `server` |
 | `results` | array<object> | плоский список в порядке `provider_core::summary::summarize` (провайдеры по алфавиту, модели внутри: Done по убыванию TPS → Running → Waiting → Error). Поля: `provider`, `model`, `status` (`"waiting"|"running"|"done"|"error"`), `statusText` (рус.), `ttftMs`, `generationMs`, `totalMs` (f64, `-1` если нет), `tokens`, `reasoning`, `promptTokens`, `chunks` (i32), `stream` (bool), `tps` (f64, `-1` если нет), `error` (string, `""` если нет), `active` (bool) |
 | `summary` | array<object> | `{ name, total, done, errors, avgTps (-1), bestModel (""), bestTps (-1) }` |
 | `history` | array<object> | новые сверху (по `startedAtMs` desc): `{ id, startedAtMs (double), durationMs, options: { filters: [string], prompt, maxTokens, concurrency, timeoutSecs }, results: [объекты как в results, с statusText] }` |

@@ -177,6 +177,7 @@ pub fn providers_list(providers: &[Provider], selected: &[bool]) -> Value {
                 "baseUrl": provider.base_url.as_str(),
                 "maskedKey": provider.masked_key(),
                 "selected": selected.get(index).copied().unwrap_or(false),
+                "brand": crate::bridge::brand_for_url(&provider.base_url),
             })
         })
         .collect::<Vec<_>>();
@@ -411,8 +412,10 @@ mod tests {
         assert_eq!(value[0]["baseUrl"], "https://api.example.com/v1");
         assert_eq!(value[0]["maskedKey"], "sk-12345…cdef");
         assert_eq!(value[0]["selected"], true);
+        assert_eq!(value[0]["brand"], "server");
         assert_eq!(value[1]["maskedKey"], "***");
         assert_eq!(value[1]["selected"], false);
+        assert_eq!(value[1]["brand"], "server");
     }
 
     #[test]

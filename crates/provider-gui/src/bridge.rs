@@ -150,6 +150,56 @@ pub static RUNTIME_HANDLE: OnceLock<tokio::runtime::Handle> = OnceLock::new();
 type VariantList = QList<QVariant>;
 type VariantMap = QMap<QMapPair_QString_QVariant>;
 
+/// Icon stem (see `assets/icons/`) matching a provider base URL's host (and port).
+pub fn brand_for_url(base_url: &str) -> &'static str {
+    let rest = base_url
+        .trim()
+        .split_once("://")
+        .map_or(base_url, |(_, rest)| rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let authority = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) => (host, port.parse::<u16>().ok()),
+        None => (authority, None),
+    };
+    let host = host.to_ascii_lowercase();
+
+    let matches = |needles: &[&str]| needles.iter().any(|needle| host.contains(needle));
+    if matches(&["openai"]) {
+        "openai"
+    } else if matches(&["anthropic", "claude"]) {
+        "anthropic"
+    } else if matches(&["generativelanguage", "gemini"]) {
+        "googlegemini"
+    } else if matches(&["google"]) {
+        "google"
+    } else if matches(&["openrouter"]) {
+        "openrouter"
+    } else if matches(&["mistral"]) {
+        "mistralai"
+    } else if matches(&["groq"]) {
+        "groq"
+    } else if matches(&["ollama"]) || port == Some(11434) {
+        "ollama"
+    } else if matches(&["huggingface", "hf.co"]) {
+        "huggingface"
+    } else if matches(&["deepseek"]) {
+        "deepseek"
+    } else if matches(&["x.ai", "xai"]) {
+        "xai"
+    } else if matches(&["dashscope", "aliyun", "qwen"]) {
+        "qwen"
+    } else if matches(&["moonshot", "kimi"]) {
+        "kimi"
+    } else if matches(&["bigmodel", "zhipu", "glm"]) {
+        "zhipu"
+    } else if matches(&["meta"]) {
+        "meta"
+    } else {
+        "server"
+    }
+}
+
 fn default_config_path() -> PathBuf {
     let path = std::env::var_os("PROVIDER_TUI_CONFIG")
         .map(PathBuf::from)
@@ -888,7 +938,7 @@ impl qobject::Backend {
 
 #[cfg(test)]
 mod tests {
-    use super::keyring_active;
+    use super::{brand_for_url, keyring_active};
     use provider_core::config::{Provider, write_providers};
     use std::path::PathBuf;
 
@@ -935,5 +985,74 @@ mod tests {
         std::fs::write(&path, "not json").unwrap();
         assert!(!keyring_active(&path));
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn brand_matches_known_hosts() {
+        assert_eq!(brand_for_url("https://api.openai.com/v1"), "openai");
+        assert_eq!(
+            brand_for_url("https://api.anthropic.com/v1"),
+            "anthropic"
+        );
+        assert_eq!(brand_for_url("https://claude.example.com/v1"), "anthropic");
+        assert_eq!(
+            brand_for_url("https://generativelanguage.googleapis.com/v1beta"),
+            "googlegemini"
+        );
+        assert_eq!(
+            brand_for_url("https://gemini-proxy.local/v1"),
+            "googlegemini"
+        );
+        assert_eq!(brand_for_url("https://ai.google.dev/v1"), "google");
+        assert_eq!(brand_for_url("https://openrouter.ai/api/v1"), "openrouter");
+        assert_eq!(
+            brand_for_url("https://api.mistral.ai/v1"),
+            "mistralai"
+        );
+        assert_eq!(brand_for_url("https://api.groq.com/openai/v1"), "groq");
+        assert_eq!(brand_for_url("https://api.deepseek.com/v1"), "deepseek");
+        assert_eq!(brand_for_url("https://api.x.ai/v1"), "xai");
+        assert_eq!(brand_for_url("https://api.cloudflare.com/client/v4"), "server");
+    }
+
+    #[test]
+    fn brand_matches_ollama_by_host_or_port() {
+        assert_eq!(brand_for_url("http://localhost:11434/v1"), "ollama");
+        assert_eq!(brand_for_url("http://127.0.0.1:11434"), "ollama");
+        assert_eq!(brand_for_url("https://ollama.example.com/v1"), "ollama");
+        assert_eq!(brand_for_url("http://localhost:8080/v1"), "server");
+    }
+
+    #[test]
+    fn brand_matches_remaining_vendors() {
+        assert_eq!(
+            brand_for_url("https://api-inference.huggingface.co/models"),
+            "huggingface"
+        );
+        assert_eq!(brand_for_url("https://router.hf.co/v1"), "huggingface");
+        assert_eq!(
+            brand_for_url("https://dashscope.aliyuncs.com/compatible-mode/v1"),
+            "qwen"
+        );
+        assert_eq!(
+            brand_for_url("https://api.moonshot.cn/v1"),
+            "kimi"
+        );
+        assert_eq!(
+            brand_for_url("https://open.bigmodel.cn/api/paas/v4"),
+            "zhipu"
+        );
+        assert_eq!(brand_for_url("https://api.meta.ai/v1"), "meta");
+    }
+
+    #[test]
+    fn brand_is_case_insensitive_and_ignores_path_userinfo() {
+        assert_eq!(brand_for_url("HTTPS://API.OPENAI.COM/v1"), "openai");
+        assert_eq!(brand_for_url("user:pass@api.openai.com:443/v1"), "openai");
+        assert_eq!(
+            brand_for_url("https://example.com/openai/v1"),
+            "server"
+        );
+        assert_eq!(brand_for_url(""), "server");
     }
 }
