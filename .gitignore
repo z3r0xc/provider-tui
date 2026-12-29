@@ -1,4 +1,5 @@
 /target/
+/dist/
 /.metrics/
 /.belief_map.sexp
 /lcov.info
